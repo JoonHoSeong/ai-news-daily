@@ -15,7 +15,11 @@ export class SummarizationService {
 
   constructor() {
     const env = getEnv();
-    this.client = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+    // LiteLLM Gateway / 로컬 모델 지원: OPENAI_BASE_URL 설정 시 해당 엔드포인트 사용
+    this.client = new OpenAI({
+      apiKey: env.OPENAI_API_KEY,
+      ...(env.OPENAI_BASE_URL ? { baseURL: env.OPENAI_BASE_URL } : {}),
+    });
     this.model = env.OPENAI_MODEL;
   }
 

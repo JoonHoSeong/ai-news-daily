@@ -11,9 +11,11 @@ export const envSchema = z.object({
   // Redis
   REDIS_URL: z.string().url(),
 
-  // LLM
+  // LLM (OpenAI 호환 API - OpenAI, LiteLLM Gateway, Ollama 등)
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  // LiteLLM Gateway / 로컬 모델용 base URL (미설정 시 api.openai.com)
+  OPENAI_BASE_URL: z.string().url().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-3-5-haiku-20241022'),
 
