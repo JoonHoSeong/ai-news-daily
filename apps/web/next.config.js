@@ -1,3 +1,18 @@
+// 모노레포 루트의 .env.local 로드 (DATABASE_URL 등)
+const path = require('path');
+try {
+  process.loadEnvFile(path.join(__dirname, '..', '..', '.env.local'));
+} catch {
+  // .env.local 없으면 무시 (프로덕션에서는 환경변수로 주입)
+}
+try {
+  process.loadEnvFile(path.join(__dirname, '..', '..', '.env'));
+} catch {}
+
+// next-intl 플러그인: i18n 설정 파일 위치 등록 (필수!)
+const createNextIntlPlugin = require('next-intl/plugin');
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Standalone output for Docker
@@ -6,12 +21,8 @@ const nextConfig = {
   // React strict mode
   reactStrictMode: true,
 
-  // Internationalization
-  i18n: {
-    locales: ['ko', 'en'],
-    defaultLocale: 'ko',
-    localeDetection: false,
-  },
+  // NOTE: App Router의 [locale] 세그먼트 + 커스텀 미들웨어로 i18n 처리.
+  // next.config.js의 i18n 옵션은 Pages Router 방식이라 App Router와 충돌하므로 사용 금지.
 
   // Image optimization
   images: {
@@ -99,4 +110,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+module.exports = withNextIntl(nextConfig);

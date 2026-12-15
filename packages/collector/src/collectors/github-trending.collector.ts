@@ -7,6 +7,7 @@
 
 import { PrismaClient, SourcePlatform } from '@prisma/client';
 import { CollectionResult } from '../types';
+import { RawItemRepository } from '../repositories/raw-item.repository';
 
 const prisma = new PrismaClient();
 
@@ -28,6 +29,11 @@ interface GitHubRepo {
 export class GitHubTrendingCollector {
   private readonly MIN_STARS_TODAY = 100; // 오늘 스타 수 (trending 기준 아님, search 기반 근사치)
   private readonly MAX_REPOS_PER_QUERY = 30;
+  private repo: RawItemRepository;
+
+  constructor() {
+    this.repo = new RawItemRepository();
+  }
 
   // AI 관련 검색 쿼리 (GitHub search는 상대 날짜 미지원 → 절대 날짜 사용)
   // NOTE: this.queries()에서 동적으로 생성됨
@@ -135,10 +141,23 @@ export class GitHubTrendingCollector {
     return daysSincePush < 3;
   }
 
-  private async saveRawItem(repo: GitHubRepo): Promise<{ isNew: boolean }> {
-    // TODO: 실제 DB 저장
-    console.log(`[GitHub] ${repo.full_name} ⭐${repo.stars} - ${repo.description?.slice(0, 80) || 'no description'}`);
-    return { isNew: true };
+  private async saveRawItem(repoData: GitHubRepo): Promise<{ isNew: boolean }> {
+    return this.repo.upsert({
+      sourcePlatform: SourcePlatform.WEB,
+      sourceId: `github-${repoData.id}`,
+      url: repoData.html_url,
+      authorName: repoData.full_name.split('/')[0],
+      title: `${repoData.full_name} ⭐${repoData.stars.toLocaleString()}`,
+      content: `${repoData.full_name}\n\n${repoData.description || ''}\n\nTopics: ${(repoData.topics || []).join(', ')}\nStars: ${repoData.stars}, Forks: ${repoData.forks}, Language: ${repoData.language || 'N/A'}`,
+      summaryHint: repoData.description?.slice(0, 300),
+      publishedAt: new Date(repoData.pushed_at),
+      engagement: {
+        likes: repoData.stars,
+        comments: repoData.open_issues,
+      },
+      language: 'en',
+      rawData: { repoId: repoData.id, topics: repoData.topics },
+    });
   }
 
   private sleep(ms: number): Promise<void> {

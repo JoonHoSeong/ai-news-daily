@@ -4,23 +4,40 @@
 
 'use client';
 
-import { ArticleSummary, Category } from '@ai-news/shared/types';
+import { useState, useEffect } from 'react';
+import { ArticleSummary, Category, Perspective, PERSPECTIVE_LABELS } from '@ai-news/shared/types';
 import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
 import { formatTimeAgo, formatNumber } from '@/lib/utils';
 import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { Heart, Share2, MessageSquare, Eye, ExternalLink, ChevronLeft, ChevronRight, Mail, Twitter, Linkedin, Bot } from 'lucide-react';
+import { Heart, Share2, MessageSquare, Eye, ExternalLink, ChevronLeft, ChevronRight, Mail, Twitter, Linkedin, Bot, Scale } from 'lucide-react';
 
 interface ArticleDetailProps {
   article: ArticleSummary;
+  perspectives?: ArticleSummary[]; // 같은 스토리의 모든 관점 (다중 관점 보도)
   sameDayArticles: ArticleSummary[];
   previousArticle?: ArticleSummary;
   nextArticle?: ArticleSummary;
   locale: 'ko' | 'en';
 }
 
-export function ArticleDetail({ article, sameDayArticles, previousArticle, nextArticle, locale }: ArticleDetailProps) {
+export function ArticleDetail({ article: initialArticle, perspectives = [], sameDayArticles, previousArticle, nextArticle, locale }: ArticleDetailProps) {
+  // 다중 관점 상태: 현재 선택된 관점의 기사 (기본은 전달받은 기사)
+  const [activeArticle, setActiveArticle] = useState<ArticleSummary>(initialArticle);
+
+  // 관점 탭 표시 여부: 같은 스토리에 2개 이상의 관점이 있을 때만
+  const hasMultiplePerspectives = perspectives.length > 1;
+
+  // 렌더링에서는 항상 activeArticle 사용 (하위 JSX는 article 참조 유지)
+  const article = activeArticle;
+
+  // 공유 URL: SSR에서는 window가 없으므로 클라이언트 마운트 후 계산
+  const [shareUrl, setShareUrl] = useState('');
+  useEffect(() => {
+    setShareUrl(window.location.href);
+  }, []);
+
   const config = article.category ? CATEGORY_CONFIGS[article.category] : null;
   const timeAgo = formatTimeAgo(article.publishedAt, locale);
 
@@ -66,6 +83,50 @@ export function ArticleDetail({ article, sameDayArticles, previousArticle, nextA
 
   return (
     <article className="max-w-3xl mx-auto space-y-8">
+      {/* 다중 관점 탭 (차별화 핵심 기능): 사실만 / 진보 시각 / 보수 시각 */}
+      {hasMultiplePerspectives && (
+        <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3" role="tablist" aria-label="보도 관점 선택">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <Scale className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>{locale === 'ko' ? '같은 사건, 여러 시각' : 'One Story, Multiple Perspectives'}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {perspectives.map(p => {
+              const label = PERSPECTIVE_LABELS[p.perspective];
+              const isActive = p.id === activeArticle.id;
+              return (
+                <button
+                  key={p.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveArticle(p)}
+                  className={cn(
+                    'px-4 py-2 text-sm font-medium rounded-lg transition-all',
+                    isActive
+                      ? p.perspective === 'PROGRESSIVE'
+                        ? 'bg-red-600 text-white shadow-md'
+                        : p.perspective === 'CONSERVATIVE'
+                        ? 'bg-blue-600 text-white shadow-md'
+                        : 'bg-gray-700 text-white shadow-md dark:bg-gray-200 dark:text-gray-900'
+                      : 'bg-background border border-border text-muted-foreground hover:border-foreground/30'
+                  )}
+                  title={label.description[locale]}
+                >
+                  {label[locale]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {PERSPECTIVE_LABELS[activeArticle.perspective].description[locale]}
+            {' · '}
+            {locale === 'ko'
+              ? '사실은 동일하며, 강조점과 해석 프레임만 다릅니다.'
+              : 'Same facts, different emphasis and framing.'}
+          </p>
+        </div>
+      )}
+
       {/* Category Badge */}
       {config && (
         <span className="inline-block px-3 py-1 text-sm font-medium bg-primary/10 text-primary rounded-full">
@@ -245,7 +306,7 @@ export function ArticleDetail({ article, sameDayArticles, previousArticle, nextA
         <button
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted/80 transition-colors"
           onClick={async () => {
-            await navigator.clipboard.writeText(window.location.href);
+            await navigator.clipboard.writeText(shareUrl || window.location.href);
             alert(t.copied);
           }}
         >
@@ -253,7 +314,7 @@ export function ArticleDetail({ article, sameDayArticles, previousArticle, nextA
           <span>{t.copyLink}</span>
         </button>
         <a
-          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.titleKo)}&url=${encodeURIComponent(window.location.href)}`}
+          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.titleKo)}&url=${encodeURIComponent(shareUrl)}`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted/80 transition-colors"
@@ -262,7 +323,7 @@ export function ArticleDetail({ article, sameDayArticles, previousArticle, nextA
           <Twitter className="h-4 w-4" aria-hidden="true" />
         </a>
         <a
-          href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`}
+          href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted/80 transition-colors"

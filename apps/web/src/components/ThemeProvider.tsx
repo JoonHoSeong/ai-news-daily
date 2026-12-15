@@ -66,8 +66,7 @@ export function ThemeProvider({
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, [theme]);
 
-  if (!mounted) return <>{children}</>;
-
+  // SSR 중에도 Provider로 감싸야 useTheme()이 동작함 (mounted 여부와 무관)
   return (
     <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>
       {children}

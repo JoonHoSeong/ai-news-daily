@@ -14,6 +14,39 @@ export type Category =
 
 export type SourcePlatform = 'X' | 'THREADS' | 'YOUTUBE' | 'WEB' | 'RSS' | 'WEBHOOK';
 
+// 관점: 같은 스토리를 여러 입장으로 보도 (차별화 핵심 기능)
+export type Perspective = 'NEUTRAL' | 'PROGRESSIVE' | 'CONSERVATIVE';
+
+export const PERSPECTIVE_LABELS: Record<Perspective, { ko: string; en: string; color: string; description: { ko: string; en: string } }> = {
+  NEUTRAL: {
+    ko: '사실만',
+    en: 'Facts Only',
+    color: 'gray',
+    description: {
+      ko: '편향 없이 사실만 전달하는 중립 기자',
+      en: 'Neutral reporter delivering facts without bias',
+    },
+  },
+  PROGRESSIVE: {
+    ko: '진보 시각',
+    en: 'Progressive View',
+    color: 'red',
+    description: {
+      ko: '사회적 형평, 노동자 보호, 규제 필요성, 기업 책임에 초점',
+      en: 'Focus on social equity, worker protection, regulation, corporate accountability',
+    },
+  },
+  CONSERVATIVE: {
+    ko: '보수 시각',
+    en: 'Conservative View',
+    color: 'blue',
+    description: {
+      ko: '시장 자유, 혁신 동력, 국가 경쟁력, 규제 최소화, 경제 성장에 초점',
+      en: 'Focus on market freedom, innovation, national competitiveness, limited regulation',
+    },
+  },
+};
+
 export enum ArticleStatus {
   DRAFT = 'DRAFT',
   PENDING_REVIEW = 'PENDING_REVIEW',
@@ -112,6 +145,9 @@ export interface ArticleSummary {
   sources?: SourceInput[];
   reactions?: ReactionSummary[];
   relatedArticles?: RelatedArticleInput[];
+  // 다중 관점 보도
+  storyId?: string;
+  perspective: Perspective;
 }
 
 export interface ReactionSummary {

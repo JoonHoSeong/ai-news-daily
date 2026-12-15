@@ -65,6 +65,19 @@ enum JobStatus {
   RETRYING
 }
 
+enum RawItemStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+// 관점: 같은 스토리를 여러 입장으로 보도 (차별화 핵심 기능)
+enum Perspective {
+  NEUTRAL       // 중립/사실 전달 기자 (항상 생성)
+  PROGRESSIVE   // 진보 기자 (정치적 쟁점 있을 때만)
+  CONSERVATIVE  // 보수 기자 (정치적 쟁점 있을 때만)
+}
+
 // ============================================================================
 // CORE MODELS
 // ============================================================================
@@ -97,6 +110,10 @@ model Article {
   ogImageUrl             String?
   status                 ArticleStatus     @default(DRAFT)
   publishedAt            DateTime?
+
+  // 다중 관점 보도 (같은 storyId를 가진 기사들이 한 스토리의 다른 관점)
+  storyId                String?
+  perspective            Perspective       @default(NEUTRAL)
   generatedBy            String?
   promptVersion          String?
   factCheckRequired      Boolean           @default(true)
@@ -116,6 +133,8 @@ model Article {
   @@index([category, publishedAt(sort: Desc)])
   @@index([status, publishedAt(sort: Desc)])
   @@index([slug])
+  @@index([storyId])
+  @@index([perspective])
 }
 
 model ArticleSource {
@@ -182,6 +201,35 @@ model SameDayArticle {
 
   @@index([articleId])
   @@unique([articleId, targetSlug])
+}
+
+// ============================================================================
+// RAW ITEMS (collected but not yet processed)
+// ============================================================================
+
+model RawItem {
+  id                  String         @id @default(cuid())
+  sourcePlatform      SourcePlatform
+  sourceId            String         // 원본 소스 내 고유 ID (tweet id, HN id 등)
+  url                 String
+  authorName          String?
+  title               String?
+  content             String         @db.Text // 원문 본문 (크롤링 포함)
+  summaryHint         String?        @db.Text // 짧은 요약 힌트
+  publishedAt         DateTime
+  engagementLikes     Int            @default(0)
+  engagementRetweets  Int            @default(0)
+  engagementViews     Int            @default(0)
+  engagementComments  Int            @default(0)
+  language            String         @default("en")
+  status              RawItemStatus  @default(PENDING)
+  rawData             Json?
+  createdAt           DateTime       @default(now())
+  processedAt         DateTime?
+
+  @@unique([sourcePlatform, sourceId])
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([sourcePlatform, createdAt(sort: Desc)])
 }
 
 // ============================================================================

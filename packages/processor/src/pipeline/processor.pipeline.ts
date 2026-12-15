@@ -1,15 +1,13 @@
 // =============================================================================
-// AI News Daily - Processing Pipeline
+// AI News Daily - Processing Pipeline (실제 DB 연동 완성판)
 // =============================================================================
 
-import { PrismaClient, SourcePlatform, Category } from '@prisma/client';
+import { PrismaClient, SourcePlatform, Category, ArticleStatus, Perspective } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { DeduplicationService } from './deduplication';
 import { ClusteringService } from './clustering';
 import { SummarizationService } from './summarization';
-import { CategorizationService } from './categorization';
-import { EnrichmentService } from './enrichment';
-import { ReactionCollectionService } from './reactions';
-import { RelatedContentService } from './related';
+import { RawItemRepository } from '@ai-news/collector/repositories/raw-item.repository';
 import { RawItem, Cluster, ProcessingResult } from '../types';
 
 const prisma = new PrismaClient();
@@ -18,67 +16,73 @@ export class ProcessingPipeline {
   private dedupe: DeduplicationService;
   private cluster: ClusteringService;
   private summarize: SummarizationService;
-  private categorize: CategorizationService;
-  private enrich: EnrichmentService;
-  private reactions: ReactionCollectionService;
-  private related: RelatedContentService;
+  private repo: RawItemRepository;
 
   constructor() {
     this.dedupe = new DeduplicationService();
     this.cluster = new ClusteringService();
     this.summarize = new SummarizationService();
-    this.categorize = new CategorizationService();
-    this.enrich = new EnrichmentService();
-    this.reactions = new ReactionCollectionService();
-    this.related = new RelatedContentService();
+    this.repo = new RawItemRepository();
   }
 
-  async run(date?: Date): Promise<ProcessingResult> {
-    const targetDate = date || new Date();
+  async run(options: { maxArticles?: number } = {}): Promise<ProcessingResult> {
     const startTime = Date.now();
+    const maxArticles = options.maxArticles || 10;
 
     try {
-      // 1. 미처리 원본 아이템 조회
-      const rawItems = await this.getUnprocessedItems(targetDate);
+      // 1. 미처리 원본 아이템 조회 (engagement 순)
+      const rawItems = await this.repo.findUnprocessed(200);
       console.log(`[Processor] Found ${rawItems.length} unprocessed items`);
 
-      // 2. 중복 제거
+      if (rawItems.length === 0) {
+        return {
+          success: true,
+          inputCount: 0,
+          clustersCount: 0,
+          articlesCount: 0,
+          durationMs: Date.now() - startTime,
+        };
+      }
+
+      // 2. 중복 제거 (유사 제목/내용)
       const stage1Start = Date.now();
-      const uniqueItems = await this.dedupe.removeDuplicates(rawItems);
+      const uniqueItems = await this.dedupe.removeDuplicates(rawItems as RawItem[]);
       await this.logStage('dedupe', rawItems.length, uniqueItems.length, Date.now() - stage1Start);
       console.log(`[Processor] After dedupe: ${uniqueItems.length} items`);
 
-      // 3. 클러스터링 (관련 글 그룹화)
+      // 3. 상위 N개만 클러스터링 (비용 절제)
+      const topItems = uniqueItems.slice(0, maxArticles * 5);
+
+      // 4. 클러스터링 (관련 글 그룹화)
       const stage2Start = Date.now();
-      const clusters = await this.cluster.groupRelated(uniqueItems);
-      await this.logStage('cluster', uniqueItems.length, clusters.length, Date.now() - stage2Start);
+      const clusters = await this.cluster.groupRelated(topItems as RawItem[]);
+      await this.logStage('cluster', topItems.length, clusters.length, Date.now() - stage2Start);
       console.log(`[Processor] Created ${clusters.length} clusters`);
 
-      // 4. 각 클러스터 → 기사 생성
-      const articles = [];
-      for (const cluster of clusters) {
-        const article = await this.processCluster(cluster, targetDate);
-        if (article) articles.push(article);
+      // 5. 각 클러스터 → 기사 생성 (LLM 요약)
+      const processedIds: string[] = [];
+      let articlesCreated = 0;
+
+      for (const cluster of clusters.slice(0, maxArticles)) {
+        try {
+          const articleId = await this.processCluster(cluster);
+          if (articleId) {
+            articlesCreated++;
+            processedIds.push(...cluster.items.map(i => i.id));
+          }
+        } catch (e) {
+          console.error('[Processor] Cluster processing failed:', e);
+        }
       }
 
-      // 5. 반응 수집 (X 기반 기사에 대해)
-      const stage5Start = Date.now();
-      await this.reactions.attachReactions(articles);
-      await this.logStage('reactions', articles.length, articles.length, Date.now() - stage5Start);
-
-      // 6. 관련 콘텐츠 링크
-      const stage6Start = Date.now();
-      await this.related.linkRelatedContent(articles);
-      await this.logStage('related', articles.length, articles.length, Date.now() - stage6Start);
-
-      // 7. DB 저장
-      const saved = await this.saveArticles(articles);
+      // 6. 처리된 아이템 표시
+      await this.repo.markProcessed(processedIds);
 
       return {
         success: true,
         inputCount: rawItems.length,
         clustersCount: clusters.length,
-        articlesCount: saved.length,
+        articlesCount: articlesCreated,
         durationMs: Date.now() - startTime,
       };
     } catch (error) {
@@ -94,98 +98,134 @@ export class ProcessingPipeline {
     }
   }
 
-  private async getUnprocessedItems(date: Date): Promise<RawItem[]> {
-    // TODO: Implement actual database query
-    // For now, return mock data for development
-    console.log(`[Processor] Getting unprocessed items for ${date.toISOString().split('T')[0]}`);
-    return [];
-  }
-
-  private async processCluster(cluster: Cluster, date: Date): Promise<any | null> {
+  /**
+   * 클러스터 → 다중 관점 기사 생성 (차별화 핵심)
+   * 1. 중립 기자 요약 (항상) + 정치적 쟁점 감지
+   * 2. 쟁점 있으면 → 진보 기자 + 보수 기자 병렬 생성
+   * 3. 같은 storyId로 묶어서 저장
+   */
+  private async processCluster(cluster: Cluster): Promise<string | null> {
     const primary = cluster.items[0];
-    const sources = cluster.items.map(item => ({
-      url: item.url,
-      platform: item.sourcePlatform,
-      author: item.authorName || item.authorId,
-      authorUrl: item.authorUrl,
-      title: item.title,
-      publishedAt: item.publishedAt,
-      engagement: item.engagement,
-      language: item.language,
-      rawData: item.rawData,
-    }));
 
-    // LLM 요약
-    const summary = await this.summarize.summarizeCluster(cluster);
-    if (!summary) return null;
+    // STEP 1: 중립 요약 (정치적 쟁점 감지 포함)
+    const neutralSummary = await this.summarize.summarizeCluster(cluster);
+    if (!neutralSummary) {
+      console.log('[Processor] Summarization returned null, skipping cluster');
+      return null;
+    }
 
-    // 카테고리 결정
-    const category = await this.categorize.determineCategory(cluster, summary);
+    const storyId = randomUUID();
+    const now = new Date();
 
-    // 팩트 추출 및 보강
-    const enriched = await this.enrich.enrichArticle(summary, sources);
+    // STEP 2: 정치적 쟁점이 있으면 진보/보수 관점 병렬 생성
+    const perspectiveSummaries: Array<{ perspective: Perspective; summary: typeof neutralSummary }> = [
+      { perspective: 'NEUTRAL', summary: neutralSummary },
+    ];
 
-    // 슬러그 생성 (날짜 + 시퀀스)
-    const sequence = await this.getNextSequence(date);
-    const slug = `${date.toISOString().split('T')[0]}/${sequence}`;
+    if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
+      console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
 
-    return {
-      titleKo: enriched.titleKo,
-      titleEn: enriched.titleEn,
-      summaryKo: enriched.summaryKo,
-      summaryEn: enriched.summaryEn,
-      category,
-      tags: enriched.tags,
-      primarySourceUrl: primary.url,
-      primarySourcePlatform: primary.sourcePlatform,
-      primarySourceAuthor: primary.authorName,
-      primarySourceAuthorUrl: primary.authorUrl,
-      engagement: this.aggregateEngagement(sources),
-      sources,
-      reactions: [], // 나중에 채워짐
-      relatedArticles: [], // 나중에 채워짐
-    };
-  }
+      const [progressive, conservative] = await Promise.all([
+        this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
+        this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
+      ]);
 
-  private aggregateEngagement(sources: any[]): any {
-    return sources.reduce(
-      (acc, s) => ({
-        likes: acc.likes + s.engagement.likes,
-        retweets: acc.retweets + s.engagement.retweets,
-        views: (acc.views || 0) + (s.engagement.views || 0),
-        comments: acc.comments + s.engagement.comments,
+      if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
+      if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
+    }
+
+    // Engagement 집계 (모든 관점이 동일 소스 공유)
+    const engagement = cluster.items.reduce(
+      (acc, item) => ({
+        likes: acc.likes + (item.engagement?.likes || 0),
+        retweets: acc.retweets + (item.engagement?.retweets || 0),
+        views: acc.views + (item.engagement?.views || 0),
+        comments: acc.comments + (item.engagement?.comments || 0),
       }),
       { likes: 0, retweets: 0, views: 0, comments: 0 }
     );
+
+    // STEP 3: 각 관점마다 기사 저장 (같은 storyId, 시퀀스 공유 안 함)
+    let firstArticleId: string | null = null;
+
+    for (const { perspective, summary } of perspectiveSummaries) {
+      const sequence = await this.getNextSequence(now);
+      const dateStr = now.toISOString().split('T')[0];
+      const slug = `${dateStr}/${sequence}`;
+
+      const article = await prisma.article.create({
+        data: {
+          slug,
+          date: now,
+          sequence,
+          titleKo: summary.titleKo,
+          titleEn: summary.titleEn,
+          summaryKo: summary.summaryKo,
+          summaryEn: summary.summaryEn,
+          category: summary.category as Category,
+          tags: summary.tags,
+          sourceType: this.mapSourceType(primary.sourcePlatform),
+          primarySourceUrl: primary.url,
+          primarySourcePlatform: this.mapSourceType(primary.sourcePlatform),
+          primarySourceAuthor: primary.authorName || undefined,
+          engagementLikes: engagement.likes,
+          engagementRetweets: engagement.retweets,
+          engagementViews: engagement.views,
+          engagementComments: engagement.comments,
+          status: ArticleStatus.PUBLISHED,
+          publishedAt: now,
+          storyId,
+          perspective,
+          generatedBy: `agent-${perspective.toLowerCase()}-v1.0.0`,
+          promptVersion: 'summarize-v4-perspective',
+          factCheckRequired: true,
+          humanReviewed: false,
+          sources: {
+            create: cluster.items.map((item, index) => ({
+              url: item.url,
+              platform: this.mapSourceType(item.sourcePlatform),
+              author: item.authorName || undefined,
+              title: item.title || undefined,
+              publishedAt: item.publishedAt,
+              engagementLikes: item.engagement?.likes || 0,
+              engagementRetweets: item.engagement?.retweets || 0,
+              engagementReplies: item.engagement?.comments || 0,
+              engagementViews: item.engagement?.views || 0,
+              language: item.language || 'en',
+              sortOrder: index,
+            })),
+          },
+        },
+      });
+
+      if (!firstArticleId) firstArticleId = article.id;
+      console.log(`[Processor] ✅ [${perspective}] ${slug} - "${summary.titleKo.slice(0, 50)}"`);
+    }
+
+    return firstArticleId;
+  }
+
+  private mapSourceType(platform: string): SourcePlatform {
+    const mapping: Record<string, SourcePlatform> = {
+      X: SourcePlatform.X,
+      THREADS: SourcePlatform.THREADS,
+      YOUTUBE: SourcePlatform.YOUTUBE,
+      WEB: SourcePlatform.WEB,
+      RSS: SourcePlatform.RSS,
+      WEBHOOK: SourcePlatform.WEBHOOK,
+    };
+    return mapping[platform] || SourcePlatform.WEB;
   }
 
   private async getNextSequence(date: Date): Promise<number> {
+    // slug 프리픽스 기준으로 시퀀스 계산 (date 컬럼 타임존 문제 회피)
     const dateStr = date.toISOString().split('T')[0];
-    const count = await prisma.article.count({
-      where: {
-        date: new Date(dateStr),
-      },
+    const lastArticle = await prisma.article.findFirst({
+      where: { slug: { startsWith: `${dateStr}/` } },
+      orderBy: { sequence: 'desc' },
+      select: { sequence: true },
     });
-    return count + 1;
-  }
-
-  private async saveArticles(articles: any[]): Promise<any[]> {
-    const saved = [];
-    for (const article of articles) {
-      const created = await prisma.article.create({
-        data: {
-          ...article,
-          status: 'PUBLISHED',
-          publishedAt: new Date(),
-          generatedBy: 'agent-v1.0.0',
-          promptVersion: 'summarize-v3',
-          factCheckRequired: true,
-          humanReviewed: false,
-        },
-      });
-      saved.push(created);
-    }
-    return saved;
+    return (lastArticle?.sequence || 0) + 1;
   }
 
   private async logStage(stage: string, input: number, output: number, durationMs: number): Promise<void> {

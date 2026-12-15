@@ -10,11 +10,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./repositories/raw-item.repository": {
+      "types": "./dist/repositories/raw-item.repository.d.ts",
+      "import": "./dist/repositories/raw-item.repository.mjs",
+      "require": "./dist/repositories/raw-item.repository.js"
     }
   },
   "scripts": {
-    "build": "tsup src/index.ts",
-    "dev": "tsup src/index.ts --watch",
+    "build": "tsup src/index.ts src/repositories/raw-item.repository.ts",
+    "dev": "tsup src/index.ts src/repositories/raw-item.repository.ts --watch",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

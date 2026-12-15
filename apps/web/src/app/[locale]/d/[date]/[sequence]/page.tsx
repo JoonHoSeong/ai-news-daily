@@ -6,8 +6,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ArticleDetail } from '@/components/ArticleDetail';
-import { getArticleBySlug, getSameDayArticles, getPrevNextArticles } from '@/lib/articles';
-import { Category } from '@ai-news/shared/types';
+import { getArticleBySlug, getSameDayArticles, getPrevNextArticles, getStoryPerspectives } from '@/lib/articles';
 
 interface PageProps {
   params: { locale: 'ko' | 'en'; date: string; sequence: string };
@@ -17,7 +16,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const article = await getArticleBySlug(params.locale, params.date, parseInt(params.sequence));
   if (!article) return { title: 'Article Not Found' };
 
-  const t = await getTranslations('article');
   const title = params.locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
 
   return {
@@ -61,9 +59,13 @@ export default async function ArticlePage({ params }: PageProps) {
 
   if (!article) notFound();
 
+  // 같은 스토리의 모든 관점 조회 (다중 관점 보도)
+  const perspectives = await getStoryPerspectives(article.storyId);
+
   return (
     <ArticleDetail
       article={article}
+      perspectives={perspectives}
       sameDayArticles={sameDayArticles}
       previousArticle={prev}
       nextArticle={next}

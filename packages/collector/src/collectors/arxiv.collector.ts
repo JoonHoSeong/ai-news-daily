@@ -7,6 +7,7 @@
 
 import { PrismaClient, SourcePlatform } from '@prisma/client';
 import { CollectionResult } from '../types';
+import { RawItemRepository } from '../repositories/raw-item.repository';
 
 const prisma = new PrismaClient();
 
@@ -37,6 +38,11 @@ const TARGET_CATEGORIES = [
 
 export class ArxivCollector {
   private readonly MAX_AGE_HOURS = 72; // 최근 3일 논문만
+  private repo: RawItemRepository;
+
+  constructor() {
+    this.repo = new RawItemRepository();
+  }
 
   async collect(): Promise<CollectionResult> {
     const startTime = Date.now();
@@ -176,9 +182,21 @@ export class ArxivCollector {
   }
 
   private async saveRawItem(paper: ArxivEntry, category: string): Promise<{ isNew: boolean }> {
-    // TODO: 실제 DB 저장
-    console.log(`[arXiv:${category}] "${paper.title.slice(0, 80)}" (${paper.authors.length} authors)`);
-    return { isNew: true };
+    const pdfLink = paper.link.find(l => l.title === 'pdf')?.href || '';
+    const absLink = paper.link.find(l => l.rel === 'alternate')?.href || paper.id;
+
+    return this.repo.upsert({
+      sourcePlatform: SourcePlatform.RSS,
+      sourceId: paper.id.replace('http://arxiv.org/abs/', '').replace('https://arxiv.org/abs/', ''),
+      url: absLink,
+      authorName: paper.authors.slice(0, 3).map(a => a.name).join(', ') + (paper.authors.length > 3 ? ` et al. (${paper.authors.length})` : ''),
+      title: paper.title,
+      content: `${paper.title}\n\n${paper.summary}`,
+      summaryHint: paper.summary.slice(0, 300),
+      publishedAt: new Date(paper.published),
+      language: 'en',
+      rawData: { category, pdfLink, arxivId: paper.id },
+    });
   }
 
   private sleep(ms: number): Promise<void> {

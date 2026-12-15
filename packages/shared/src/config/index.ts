@@ -4,6 +4,17 @@
 
 import { z } from 'zod';
 
+// 빈 문자열을 undefined로 변환 (선택 항목의 "" 입력 허용)
+const emptyToUndefined = z.preprocess(
+  val => (val === '' ? undefined : val),
+  z.string().optional()
+);
+
+const optionalUrl = z.preprocess(
+  val => (val === '' ? undefined : val),
+  z.string().url().optional()
+);
+
 export const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().url(),
@@ -30,7 +41,7 @@ export const envSchema = z.object({
   YOUTUBE_API_KEY: z.string().optional(),
 
   // Email (Resend)
-  RESEND_API_KEY: z.string().optional(),
+  RESEND_API_KEY: emptyToUndefined,
   EMAIL_FROM: z.string().email().default('noreply@ailetter.ai.kr'),
 
   // Slack
@@ -59,7 +70,7 @@ export const envSchema = z.object({
   API_KEY_PREFIX: z.string().default('and_'),
 
   // Monitoring
-  SENTRY_DSN: z.string().url().optional(),
+  SENTRY_DSN: optionalUrl,
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 
   // Feature Flags
@@ -68,8 +79,8 @@ export const envSchema = z.object({
   ENABLE_CHROME_EXT: z.coerce.boolean().default(false),
 
   // Meilisearch (Optional)
-  MEILI_HOST: z.string().url().optional(),
-  MEILI_MASTER_KEY: z.string().optional(),
+  MEILI_HOST: optionalUrl,
+  MEILI_MASTER_KEY: emptyToUndefined,
 });
 
 export type Env = z.infer<typeof envSchema>;

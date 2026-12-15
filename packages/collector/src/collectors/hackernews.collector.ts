@@ -1,11 +1,12 @@
 // =============================================================================
 // AI News Daily - Hacker News Collector
 // 무료 공개 Firebase API (인증 불필요)
-// 차별점: 개발자 커뮤니티의 실시간 기술 트렌드
+// 차별점: 개발자 커뮤니티의 실시간 기술 트렌드 + 원문 크롤링
 // =============================================================================
 
 import { PrismaClient, SourcePlatform } from '@prisma/client';
 import { CollectionResult } from '../types';
+import { RawItemRepository, fetchArticleContent } from '../repositories/raw-item.repository';
 
 const prisma = new PrismaClient();
 
@@ -31,6 +32,11 @@ export class HackerNewsCollector {
   private readonly MIN_SCORE = 50;
   private readonly MAX_AGE_HOURS = 48;
   private readonly MAX_STORIES = 200; // 상위 200개만 스캔
+  private repo: RawItemRepository;
+
+  constructor() {
+    this.repo = new RawItemRepository();
+  }
 
   async collect(): Promise<CollectionResult> {
     const startTime = Date.now();
@@ -67,8 +73,9 @@ export class HackerNewsCollector {
 
       // 3. AI 관련 필터링
       const aiStories = this.filterAIStories(stories);
+      console.log(`[HN] AI-related stories: ${aiStories.length}/${stories.length}`);
 
-      // 4. 저장
+      // 4. 저장 (원문 크롤링 포함)
       for (const story of aiStories) {
         try {
           const saved = await this.saveRawItem(story);
@@ -107,10 +114,37 @@ export class HackerNewsCollector {
   }
 
   private async saveRawItem(story: HNItem): Promise<{ isNew: boolean }> {
-    // TODO: 실제 DB 저장 (RawItem 테이블 또는 CollectionLog로)
-    // 현재는 로그만 기록
-    console.log(`[HN] AI story: "${story.title}" (score: ${story.score}, comments: ${story.descendants || 0})`);
-    return { isNew: true };
+    const hnUrl = `https://news.ycombinator.com/item?id=${story.id}`;
+
+    // 원문 크롤링: HN 스토리에 외부 URL이 있으면 본문 추출
+    let content = story.text || story.title || '';
+    let sourceUrl = hnUrl;
+
+    if (story.url) {
+      sourceUrl = story.url;
+      const articleText = await fetchArticleContent(story.url);
+      if (articleText) {
+        content = `${story.title}\n\n${articleText}`;
+        console.log(`[HN] Crawled original article: ${story.url.slice(0, 60)} (${articleText.length} chars)`);
+      }
+    }
+
+    return this.repo.upsert({
+      sourcePlatform: SourcePlatform.WEB,
+      sourceId: `hn-${story.id}`,
+      url: sourceUrl,
+      authorName: story.by,
+      title: story.title,
+      content,
+      summaryHint: story.title,
+      publishedAt: new Date((story.time || 0) * 1000),
+      engagement: {
+        likes: story.score || 0,
+        comments: story.descendants || 0,
+      },
+      language: 'en',
+      rawData: { hnId: story.id, hnUrl, externalUrl: story.url },
+    });
   }
 
   private async logCollection(
@@ -123,7 +157,7 @@ export class HackerNewsCollector {
   ): Promise<void> {
     await prisma.collectionLog.create({
       data: {
-        sourcePlatform: SourcePlatform.WEB, // HN은 WEB 플랫폼으로 분류
+        sourcePlatform: SourcePlatform.WEB,
         sourceId: 'hacker-news',
         itemsFound: found,
         itemsNew: newItems,

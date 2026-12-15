@@ -2,7 +2,7 @@
 // AI News Daily - Processor Types
 // =============================================================================
 
-import { SourcePlatform, EngagementMetrics, Category } from '@ai-news/shared/types';
+import { SourcePlatform, EngagementMetrics, Category, Perspective } from '@ai-news/shared/types';
 
 export interface RawItem {
   id: string;
@@ -43,4 +43,13 @@ export interface SummaryResult {
   category: Category;
   tags: string[];
   keyFacts: Array<{ fact: string; sourceIndex: number }>;
+  // 정치적 쟁점 감지 (중립 요약 시 함께 판단)
+  politicalAngle?: boolean;
+  controversyPoints?: string[];
+}
+
+export interface PerspectiveSummaryInput {
+  cluster: Cluster;
+  perspective: Perspective;
+  neutralSummary: SummaryResult; // 중립 요약의 사실 기반 컨텍스트
 }
