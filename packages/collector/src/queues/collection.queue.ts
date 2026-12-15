@@ -8,7 +8,6 @@ import { XCollector } from '../collectors/x.collector';
 import { YouTubeCollector } from '../collectors/youtube.collector';
 import { RSSCollector } from '../collectors/rss.collector';
 import { HackerNewsCollector } from '../collectors/hackernews.collector';
-import { RedditCollector } from '../collectors/reddit.collector';
 import { GitHubTrendingCollector } from '../collectors/github-trending.collector';
 import { ArxivCollector } from '../collectors/arxiv.collector';
 import { SourcePlatform } from '@prisma/client';
@@ -45,9 +44,6 @@ export class CollectionQueue {
           case 'hackernews':
             await new HackerNewsCollector().collect();
             break;
-          case 'reddit':
-            await new RedditCollector().collect();
-            break;
           case 'github':
             await new GitHubTrendingCollector().collect();
             break;
@@ -70,7 +66,7 @@ export class CollectionQueue {
     });
   }
 
-  async addJob(source: 'x' | 'youtube' | 'rss' | 'hackernews' | 'reddit' | 'github' | 'arxiv', delay = 0): Promise<void> {
+  async addJob(source: 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv', delay = 0): Promise<void> {
     await this.queue.add('collect', { source }, { delay });
     console.log(`[CollectionQueue] Added job for ${source}`);
   }
@@ -104,14 +100,7 @@ export class CollectionQueue {
       removeOnFail: 5,
     });
 
-    // Reddit: every 2 hours (rate limit 고려)
-    await this.queue.add('collect-reddit', { source: 'reddit' }, {
-      repeat: { pattern: '0 */2 * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    // GitHub Trending: every 6 hours (rate limit 엄격)
+    // GitHub Trending: every 6 hours (키 없이 분당 10회 제한 → 여유 있게)
     await this.queue.add('collect-github', { source: 'github' }, {
       repeat: { pattern: '0 */6 * * *' },
       removeOnComplete: 10,
