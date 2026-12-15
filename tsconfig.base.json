@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "jsx": "preserve",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ai-news/shared/*": ["packages/shared/src/*"],
+      "@ai-news/collector/*": ["packages/collector/src/*"],
+      "@ai-news/processor/*": ["packages/processor/src/*"],
+      "@ai-news/publisher/*": ["packages/publisher/src/*"],
+      "@ai-news/distributor/*": ["packages/distributor/src/*"]
+    },
+    "typeRoots": ["./node_modules/@types", "./types"]
+  },
+  "exclude": ["node_modules", "dist", "build", ".next", ".turbo"]
+}

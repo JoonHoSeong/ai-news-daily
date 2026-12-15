@@ -1,0 +1,42 @@
+# =============================================================================
+# AI News Daily - Code Owners
+# =============================================================================
+
+# Global owners
+* @your-github-username
+
+# Infrastructure
+/.github/ @your-github-username
+/docker-compose.yml @your-github-username
+/turbo.json @your-github-username
+/pnpm-workspace.yaml @your-github-username
+
+# Database
+/prisma/ @your-github-username
+
+# Shared package
+/packages/shared/ @your-github-username
+
+# Collector package
+/packages/collector/ @your-github-username
+
+# Processor package
+/packages/processor/ @your-github-username
+
+# Publisher package
+/packages/publisher/ @your-github-username
+
+# Distributor package
+/packages/distributor/ @your-github-username
+
+# Web app
+/apps/web/ @your-github-username
+
+# Admin app
+/apps/admin/ @your-github-username
+
+# Documentation
+/docs/ @your-github-username
+/README.md @your-github-username
+/SPEC.md @your-github-username
+/ARCHITECTURE.md @your-github-username

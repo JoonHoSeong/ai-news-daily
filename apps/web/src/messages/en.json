@@ -1,0 +1,61 @@
+{
+  "layout": {
+    "title": "AI News Daily",
+    "description": "On the timeline, before it's news"
+  },
+  "home": {
+    "title": "AI News Daily — On the timeline, before it's news",
+    "description": "Daily AI news curated from X, Threads, and YouTube. Summarized and published by an automated agent.",
+    "hero": {
+      "title": "On the timeline, before it's news",
+      "subtitle": "Daily AI news curated from X, Threads, and YouTube. Summarized and published by an automated agent every morning at 7 AM KST.",
+      "disclaimer": "* Summaries and publishing on this page are done by an automated agent. Verify facts at each story's original links."
+    },
+    "disclaimer": "* Summaries and publishing on this page are done by an automated agent. Verify facts at each story's original links."
+  },
+  "categories": {
+    "today": "Today's Stories",
+    "youtube": "Trending on YouTube",
+    "features": "Features",
+    "markets": "AI & Markets",
+    "other": "Other AI News",
+    "breaking": "Live Updates",
+    "insights": "AI Insights"
+  },
+  "article": {
+    "share": "Share",
+    "copyLink": "Copy Link",
+    "copied": "Copied!",
+    "source": "Sources",
+    "relatedReading": "Related Reading",
+    "sameDay": "Other Stories Today",
+    "prevArticle": "Previous",
+    "nextArticle": "Next",
+    "disclaimer": "* Summaries and publishing on this page are done by an automated agent. Verify facts at original links.",
+    "subscribeEmail": "Get by Email",
+    "subscribeDesc": "Daily AI news, new AI Insights, and monthly briefings on the 1st."
+  },
+  "subscribe": {
+    "title": "Subscribe to AI News Daily",
+    "subtitle": "Get daily AI news delivered to your inbox every morning.",
+    "emailPlaceholder": "Email address",
+    "frequencyLabel": "Frequency",
+    "categoriesLabel": "Categories (optional)",
+    "allCategories": "All",
+    "subscribeBtn": "Subscribe",
+    "subscribing": "Subscribing...",
+    "successTitle": "Subscribed!",
+    "successMessage": "Confirmation email sent. Check your inbox.",
+    "errorTitle": "Subscription Failed",
+    "privacyNote": "No spam, unsubscribe anytime with one click."
+  },
+  "footer": {
+    "product": "Product",
+    "distribution": "Distribution",
+    "legal": "Legal",
+    "social": "Social",
+    "rights": "All rights reserved.",
+    "agent": "Published by automated agent",
+    "notInvestment": "Not investment advice"
+  }
+}

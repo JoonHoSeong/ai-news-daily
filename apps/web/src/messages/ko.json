@@ -1,0 +1,61 @@
+{
+  "layout": {
+    "title": "AI 뉴스 데일리",
+    "description": "뉴스가 되기 전에, 타임라인에서 먼저"
+  },
+  "home": {
+    "title": "AI 뉴스 데일리 — 뉴스가 되기 전에, 타임라인에서 먼저",
+    "description": "AI를 쓰는 사람이 알아야 할 소식을 X·Threads·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다. 요약과 발행은 자동화 에이전트가 맡습니다.",
+    "hero": {
+      "title": "뉴스가 되기 전에, 타임라인에서 먼저",
+      "subtitle": "AI를 쓰는 사람이 알아야 할 소식을 X·Threads·유튜브에서 골라 소식 하나씩 전합니다. 매일 아침 7시, 자동화 에이전트가 요약해 배달합니다.",
+      "disclaimer": "* 이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다. 사실 확인은 각 소식의 원문 링크에서 해주세요."
+    },
+    "disclaimer": "* 이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다. 사실 확인은 각 소식의 원문 링크에서 해주세요."
+  },
+  "categories": {
+    "today": "오늘 소식",
+    "youtube": "유튜브에서 화제",
+    "features": "특집",
+    "markets": "경제와 AI",
+    "other": "그 밖의 AI 뉴스",
+    "breaking": "실시간 업데이트",
+    "insights": "AI 인사이트"
+  },
+  "article": {
+    "share": "공유",
+    "copyLink": "링크 복사",
+    "copied": "복사됨!",
+    "source": "출처",
+    "relatedReading": "함께 읽을 글",
+    "sameDay": "같은 날 다른 소식",
+    "prevArticle": "이전 소식",
+    "nextArticle": "다음 소식",
+    "disclaimer": "* 이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다. 사실 확인은 원문 링크에서 해주세요.",
+    "subscribeEmail": "이메일로 받아보기",
+    "subscribeDesc": "매일 아침 AI 소식, 새 AI 인사이트, 매달 1일 월간 주요 뉴스 브리핑을 보내 드려요."
+  },
+  "subscribe": {
+    "title": "AI 뉴스 데일리 구독하기",
+    "subtitle": "매일 아침, 놓치면 안 될 AI 소식을 이메일로 받아보세요.",
+    "emailPlaceholder": "이메일 주소",
+    "frequencyLabel": "발송 주기",
+    "categoriesLabel": "관심 카테고리 (선택)",
+    "allCategories": "전체",
+    "subscribeBtn": "구독하기",
+    "subscribing": "구독 중...",
+    "successTitle": "구독 완료!",
+    "successMessage": "확인 이메일을 발송했습니다. 받은 편지함을 확인해주세요.",
+    "errorTitle": "구독 실패",
+    "privacyNote": "스팸 없음, 언제든 한 번에 구독 취소 가능."
+  },
+  "footer": {
+    "product": "제품",
+    "distribution": "구독 채널",
+    "legal": "법적 고지",
+    "social": "소셜",
+    "rights": "모든 권리 보유.",
+    "agent": "자동화 에이전트 발행",
+    "notInvestment": "투자 권유 아님"
+  }
+}

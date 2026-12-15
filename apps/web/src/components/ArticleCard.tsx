@@ -1,0 +1,159 @@
+// =============================================================================
+// AI News Daily - Article Card Component
+// =============================================================================
+
+'use client';
+
+import { ArticleSummary, Category } from '@ai-news/shared/types';
+import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
+import { formatTimeAgo, formatNumber } from '@/lib/utils';
+import Image from 'next/image';
+import { cn } from '@/lib/utils';
+import { ExternalLink, Share2, MessageSquare, Heart, Eye } from 'lucide-react';
+
+interface ArticleCardProps {
+  article: ArticleSummary;
+  variant?: 'default' | 'featured' | 'compact' | 'youtube' | 'market';
+  showCategory?: boolean;
+  locale: 'ko' | 'en';
+}
+
+export function ArticleCard({ article, variant = 'default', showCategory = true, locale }: ArticleCardProps) {
+  const config = article.category ? CATEGORY_CONFIGS[article.category] : null;
+  const timeAgo = formatTimeAgo(article.publishedAt, locale);
+
+  const engagementParts = [];
+  if (article.engagementLikes) engagementParts.push(<><Heart className="h-3.5 w-3.5" aria-hidden="true" /> {formatNumber(article.engagementLikes)}</>);
+  if (article.engagementRetweets) engagementParts.push(<><Share2 className="h-3.5 w-3.5" aria-hidden="true" /> {formatNumber(article.engagementRetweets)}</>);
+  if (article.engagementViews) engagementParts.push(<><Eye className="h-3.5 w-3.5" aria-hidden="true" /> {formatNumber(article.engagementViews)}</>);
+
+  const sourceText = article.primarySourceAuthor
+    ? `@${article.primarySourceAuthor} · ${engagementParts.map((p, i) => (i > 0 ? ' · ' : '')).join('')}`
+    : engagementParts.join(' · ');
+
+  // YouTube Variant
+  if (variant === 'youtube') {
+    return (
+      <article className="group relative flex gap-4 p-4 bg-card rounded-xl border border-border transition-shadow hover:shadow-card-hover">
+        <div className="relative w-64 h-36 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
+          {article.ogImageUrl && (
+            <Image
+              src={article.ogImageUrl}
+              alt=""
+              fill
+              className="object-cover transition-transform group-hover:scale-105"
+              sizes="256px"
+            />
+          )}
+          <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+            {article.engagementViews ? formatNumber(article.engagementViews) : '0'} 조회
+          </div>
+        </div>
+        <div className="flex-1 min-w-0 flex flex-col justify-between">
+          <div>
+            {showCategory && config && (
+              <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full mb-2">
+                {config.label[locale]}
+              </span>
+            )}
+            <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors">
+              <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+          </div>
+          <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
+            <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
+            {sourceText && <span>{sourceText}</span>}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  // Market Variant
+  if (variant === 'market') {
+    return (
+      <article className="group p-4 bg-card rounded-xl border border-border transition-shadow hover:shadow-card-hover">
+        <div className="flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            {showCategory && config && (
+              <span className="inline-block px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 rounded-full mb-2">
+                {config.label[locale]}
+              </span>
+            )}
+            <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
+              <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              {article.tags.slice(0, 3).map(tag => (
+                <span key={tag} className="px-2 py-0.5 bg-muted rounded">{tag}</span>
+              ))}
+            </div>
+          </div>
+          {article.ogImageUrl && (
+            <Image src={article.ogImageUrl} alt="" width={120} height={90} className="rounded-lg object-cover flex-shrink-0" />
+          )}
+        </div>
+        <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
+          <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
+          {sourceText && <span>{sourceText}</span>}
+          {article.ticker && (
+            <span className="font-mono text-primary">{article.ticker} {article.changePercent >= 0 ? '+' : ''}{article.changePercent}%</span>
+          )}
+        </div>
+        {config?.disclaimer && (
+          <p className="mt-3 text-xs text-muted-foreground/70">* {config.description[locale]}</p>
+        )}
+      </article>
+    );
+  }
+
+  // Default Variant
+  return (
+    <article className="group p-4 bg-card rounded-xl border border-border transition-shadow hover:shadow-card-hover">
+      {showCategory && config && (
+        <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full mb-3">
+          {config.label[locale]}
+        </span>
+      )}
+      <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors mb-2">
+        <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+      </h3>
+      <p className="text-muted-foreground line-clamp-3 mb-3">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+
+      {article.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {article.tags.slice(0, 4).map(tag => (
+            <span key={tag} className="px-2 py-0.5 text-xs bg-muted rounded text-muted-foreground">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
+        {sourceText && <span>{sourceText}</span>}
+      </div>
+
+      {article.reactions && article.reactions.length > 0 && (
+        <details className="mt-3 group/open:opacity-100 opacity-60 transition-opacity">
+          <summary className="text-xs text-muted-foreground cursor-pointer flex items-center gap-1">
+            <span>{locale === 'ko' ? '댓글 반응' : 'Reactions'} {article.reactions.length}개</span>
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div className="mt-2 space-y-2 border-t pt-2">
+            {article.reactions.slice(0, 3).map((r, i) => (
+              <div key={i} className="text-sm text-muted-foreground/80 italic">
+                &ldquo;{r.text.slice(0, 100)}&rdquo; &mdash; @{r.authorHandle} <Heart className="h-3 w-3 inline" aria-hidden="true" /> {r.likes}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </article>
+  );
+}

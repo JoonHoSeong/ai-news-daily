@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Hoist settings for better performance
+hoist:
+  - '@prisma/client'
+  - 'zod'
+  - 'date-fns'
+  - 'ioredis'
+  - 'bullmq'
+
+# Never hoist these (avoid version conflicts)
+neverHoist:
+  - '@types/*'
+  - 'typescript'
+  - 'eslint'
+  - 'prettier'
+  - 'vitest'
+  - '@playwright/test'

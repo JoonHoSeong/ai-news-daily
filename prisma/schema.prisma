@@ -1,0 +1,344 @@
+// =============================================================================
+// AI News Daily - Prisma Schema
+// Security-First: No secrets in schema, all via env vars
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Category {
+  TODAY
+  YOUTUBE
+  FEATURES
+  MARKETS
+  OTHER
+  BREAKING
+  INSIGHTS
+}
+
+enum SourcePlatform {
+  X
+  THREADS
+  YOUTUBE
+  WEB
+  RSS
+  WEBHOOK
+}
+
+enum ArticleStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  ARCHIVED
+  FAILED
+}
+
+enum SubscriptionFrequency {
+  DAILY
+  WEEKLY
+  BREAKING
+  MONTHLY
+}
+
+enum SubscriptionStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+  BOUNCED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+// ============================================================================
+// CORE MODELS
+// ============================================================================
+
+model Article {
+  id                     String            @id @default(cuid())
+  slug                   String            @unique // "2026-12-15/1"
+  date                   DateTime          @db.Date
+  sequence               Int
+  titleKo                String            @db.Text
+  titleEn                String?           @db.Text
+  summaryKo              String            @db.Text
+  summaryEn              String?           @db.Text
+  contentKo              String?           @db.Text
+  contentEn              String?           @db.Text
+  category               Category
+  tags                   String[]          @default([])
+  sourceType             SourcePlatform
+  primarySourceUrl       String
+  primarySourcePlatform  SourcePlatform?
+  primarySourceAuthor    String?
+  primarySourceAuthorUrl String?
+  engagementLikes        Int               @default(0)
+  engagementRetweets     Int               @default(0)
+  engagementViews        Int               @default(0)
+  engagementComments     Int               @default(0)
+  sentimentScore         Decimal?          @db.Decimal(3, 2)
+  seoTitleKo             String?
+  seoDescriptionKo       String?
+  ogImageUrl             String?
+  status                 ArticleStatus     @default(DRAFT)
+  publishedAt            DateTime?
+  generatedBy            String?
+  promptVersion          String?
+  factCheckRequired      Boolean           @default(true)
+  humanReviewed          Boolean           @default(false)
+  reviewedBy             String?
+  reviewedAt             DateTime?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  sources                ArticleSource[]
+  reactions              ArticleReaction[]
+  relatedArticles        RelatedArticle[]
+  sameDayArticles        SameDayArticle[]  @relation("SameDayArticles")
+
+  @@unique([date, sequence])
+  @@index([date(sort: Desc), category])
+  @@index([category, publishedAt(sort: Desc)])
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([slug])
+}
+
+model ArticleSource {
+  id                   String         @id @default(cuid())
+  articleId            String
+  article              Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  url                  String
+  platform             SourcePlatform
+  author               String?
+  authorUrl            String?
+  title                String?
+  publishedAt          DateTime?
+  engagementLikes      Int            @default(0)
+  engagementRetweets   Int            @default(0)
+  engagementReplies    Int            @default(0)
+  engagementViews      Int            @default(0)
+  language             String         @default("ko")
+  sortOrder            Int            @default(0)
+  rawData              Json?
+  createdAt            DateTime       @default(now())
+
+  @@index([articleId])
+  @@index([platform])
+}
+
+model ArticleReaction {
+  id            String      @id @default(cuid())
+  articleId     String
+  article       Article     @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author        String
+  authorHandle  String?
+  authorUrl     String?
+  text          String      @db.Text
+  likes         Int         @default(0)
+  publishedAt   DateTime?
+  sourceUrl     String?
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+
+  @@index([articleId])
+}
+
+model RelatedArticle {
+  id          String   @id @default(cuid())
+  articleId   String
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  title       String
+  url         String
+  source      String?
+  type        String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([articleId])
+}
+
+model SameDayArticle {
+  id            String   @id @default(cuid())
+  articleId     String
+  article       Article  @relation("SameDayArticles", fields: [articleId], references: [id], onDelete: Cascade)
+  targetSlug    String
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([articleId])
+  @@unique([articleId, targetSlug])
+}
+
+// ============================================================================
+// SUBSCRIPTION & DISTRIBUTION
+// ============================================================================
+
+model Subscriber {
+  id              String                @id @default(cuid())
+  email           String                @unique
+  locale          String                @default("ko")
+  frequency       SubscriptionFrequency @default(DAILY)
+  categories      Category[]            @default([])
+  status          SubscriptionStatus    @default(PENDING)
+  confirmedAt     DateTime?
+  unsubscribedAt  DateTime?
+  bounceCount     Int                   @default(0)
+  lastSentAt      DateTime?
+  metadata        Json                  @default("{}")
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([status, frequency])
+  @@index([email])
+}
+
+model EmailLog {
+  id            String      @id @default(cuid())
+  subscriberId  String?
+  subscriber    Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: SetNull)
+  email         String
+  type          String
+  subject       String
+  status        String
+  messageId     String?
+  error         String?
+  sentAt        DateTime    @default(now())
+  deliveredAt   DateTime?
+  openedAt      DateTime?
+  clickedAt     DateTime?
+
+  @@index([subscriberId])
+  @@index([sentAt(sort: Desc)])
+  @@index([status])
+}
+
+// ============================================================================
+// JOBS & MONITORING
+// ============================================================================
+
+model JobRun {
+  id          String      @id @default(cuid())
+  jobName     String
+  status      JobStatus   @default(PENDING)
+  startedAt   DateTime?
+  completedAt DateTime?
+  durationMs  Int?
+  input       Json?
+  output      Json?
+  error       String?
+  retryCount  Int         @default(0)
+  metadata    Json        @default("{}")
+  createdAt   DateTime    @default(now())
+
+  @@index([jobName, status])
+  @@index([createdAt(sort: Desc)])
+}
+
+model CollectionLog {
+  id              String      @id @default(cuid())
+  sourcePlatform  SourcePlatform
+  sourceId        String?
+  itemsFound      Int         @default(0)
+  itemsNew        Int         @default(0)
+  itemsDuplicate  Int         @default(0)
+  itemsError      Int         @default(0)
+  latencyMs       Int?
+  error           String?
+  rawResponse     Json?
+  createdAt       DateTime    @default(now())
+
+  @@index([sourcePlatform, createdAt(sort: Desc)])
+}
+
+model ProcessingLog {
+  id              String      @id @default(cuid())
+  stage           String
+  inputCount      Int
+  outputCount     Int
+  durationMs      Int
+  llmTokensUsed   Int?
+  llmCostUsd      Decimal?    @db.Decimal(10, 6)
+  error           String?
+  metadata        Json        @default("{}")
+  createdAt       DateTime    @default(now())
+
+  @@index([stage, createdAt(sort: Desc)])
+}
+
+model DistributionLog {
+  id              String      @id @default(cuid())
+  channel         String
+  targetId        String?
+  articleId       String?
+  status          String
+  error           String?
+  metadata        Json        @default("{}")
+  createdAt       DateTime    @default(now())
+
+  @@index([channel, status])
+  @@index([articleId])
+  @@index([createdAt(sort: Desc)])
+}
+
+// ============================================================================
+// CONFIG & SETTINGS
+// ============================================================================
+
+model SystemConfig {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+  updatedBy   String?
+}
+
+// ============================================================================
+// AUDIT & SECURITY
+// ============================================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actor       String
+  action      String
+  resource    String
+  resourceId  String?
+  before      Json?
+  after       Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([actor, createdAt(sort: Desc)])
+  @@index([resource, resourceId])
+  @@index([action])
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  name        String
+  keyHash     String
+  prefix      String
+  scopes      String[]
+  rateLimit   Int      @default(1000)
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime @default(now())
+  revokedAt   DateTime?
+
+  @@index([prefix])
+}

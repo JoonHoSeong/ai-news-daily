@@ -1,0 +1,82 @@
+{
+  "name": "@ai-news/shared",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config/index.d.ts",
+      "import": "./dist/config/index.mjs",
+      "require": "./dist/config/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.mjs",
+      "require": "./dist/types/index.js"
+    },
+    "./utils/security": {
+      "types": "./dist/utils/security.d.ts",
+      "import": "./dist/utils/security.mjs",
+      "require": "./dist/utils/security.js"
+    },
+    "./utils/validation": {
+      "types": "./dist/utils/validation.d.ts",
+      "import": "./dist/utils/validation.mjs",
+      "require": "./dist/utils/validation.js"
+    },
+    "./utils/encryption": {
+      "types": "./dist/utils/encryption.d.ts",
+      "import": "./dist/utils/encryption.mjs",
+      "require": "./dist/utils/encryption.js"
+    },
+    "./middleware/rate-limit": {
+      "types": "./dist/middleware/rate-limit.d.ts",
+      "import": "./dist/middleware/rate-limit.mjs",
+      "require": "./dist/middleware/rate-limit.js"
+    },
+    "./services/audit": {
+      "types": "./dist/services/audit.d.ts",
+      "import": "./dist/services/audit.mjs",
+      "require": "./dist/services/audit.js"
+    },
+    "./monitoring/metrics": {
+      "types": "./dist/monitoring/metrics.d.ts",
+      "import": "./dist/monitoring/metrics.mjs",
+      "require": "./dist/monitoring/metrics.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "clean": "rm -rf dist node_modules/.prisma"
+  },
+  "dependencies": {
+    "zod": "^3.23.8",
+    "date-fns": "^3.6.0",
+    "crypto": "^1.0.1"
+  },
+  "devDependencies": {
+    "@ai-news/tsconfig": "workspace:*",
+    "@types/node": "^20.14.10",
+    "prisma": "^5.17.0",
+    "tsup": "^8.2.4",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.4"
+  }
+}

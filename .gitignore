@@ -1,0 +1,149 @@
+# =============================================================================
+# AI News Daily - .gitignore
+# Security-first: Never commit secrets, keys, or sensitive data
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Environment & Secrets (CRITICAL - Security Priority #1)
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+
+# Secret files (never commit)
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.secrets.*
+secrets/
+.vault/
+*.env.encrypted
+
+# -----------------------------------------------------------------------------
+# Dependencies & Build Artifacts
+# -----------------------------------------------------------------------------
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+.out/
+*.tsbuildinfo
+
+# Package manager
+pnpm-lock.yaml
+yarn.lock
+package-lock.json
+
+# -----------------------------------------------------------------------------
+# IDE & Editor
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.log
+
+# -----------------------------------------------------------------------------
+# Testing & Coverage
+# -----------------------------------------------------------------------------
+coverage/
+.nyc_output/
+*.lcov
+test-results/
+playwright-report/
+.nyc_output/
+
+# -----------------------------------------------------------------------------
+# Database & Local Development
+# -----------------------------------------------------------------------------
+# Prisma
+prisma/migrations/.migration_lock.toml
+prisma/dev.db
+prisma/dev.db-journal
+*.db
+*.sqlite
+*.sqlite3
+
+# Local Redis dump
+dump.rdb
+
+# -----------------------------------------------------------------------------
+# Logs & Runtime
+# -----------------------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# PM2 / Process managers
+.pm2/
+*.pid
+
+# -----------------------------------------------------------------------------
+# OS & Temporary Files
+# -----------------------------------------------------------------------------
+*.tmp
+*.temp
+.tmp/
+.temp/
+*.cache
+
+# -----------------------------------------------------------------------------
+# Vercel / Deployment
+# -----------------------------------------------------------------------------
+.vercel
+.netlify
+
+# -----------------------------------------------------------------------------
+# TypeScript / Turbo
+# -----------------------------------------------------------------------------
+.turbo/
+.tsbuildinfo
+
+# -----------------------------------------------------------------------------
+# Docker
+# -----------------------------------------------------------------------------
+.docker/
+
+# -----------------------------------------------------------------------------
+# Project Specific
+# -----------------------------------------------------------------------------
+# Collected raw data (contains PII/external content)
+data/raw/
+data/processed/*.json
+data/cache/
+
+# Generated articles (review before commit)
+data/generated/*.md
+data/generated/*.json
+
+# Screenshots / Visual regression
+screenshots/
+visual-tests/
+
+# -----------------------------------------------------------------------------
+# Exception: Allow these in version control
+# -----------------------------------------------------------------------------
+!.env.example
+!.env.test.example
+!.github/
+!prisma/schema.prisma
+!prisma/migrations/*
+!docs/

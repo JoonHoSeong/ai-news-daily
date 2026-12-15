@@ -1,0 +1,94 @@
+// =============================================================================
+// AI News Daily - Configuration
+// =============================================================================
+
+import { z } from 'zod';
+
+export const envSchema = z.object({
+  // Database
+  DATABASE_URL: z.string().url(),
+
+  // Redis
+  REDIS_URL: z.string().url(),
+
+  // LLM
+  OPENAI_API_KEY: z.string().min(1),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-3-5-haiku-20241022'),
+
+  // X/Twitter API
+  X_API_KEY: z.string().optional(),
+  X_API_SECRET: z.string().optional(),
+  X_ACCESS_TOKEN: z.string().optional(),
+  X_ACCESS_SECRET: z.string().optional(),
+  X_BEARER_TOKEN: z.string().optional(),
+
+  // YouTube API
+  YOUTUBE_API_KEY: z.string().optional(),
+
+  // Email (Resend)
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().email().default('noreply@ailetter.ai.kr'),
+
+  // Slack
+  SLACK_BOT_TOKEN: z.string().optional(),
+  SLACK_SIGNING_SECRET: z.string().optional(),
+  SLACK_CHANNEL_DAILY: z.string().optional(),
+  SLACK_CHANNEL_BREAKING: z.string().optional(),
+
+  // Discord
+  DISCORD_BOT_TOKEN: z.string().optional(),
+  DISCORD_CHANNEL_DAILY: z.string().optional(),
+  DISCORD_CHANNEL_BREAKING: z.string().optional(),
+
+  // Chrome Extension
+  CHROME_EXTENSION_ID: z.string().optional(),
+
+  // App
+  APP_URL: z.string().url().default('https://ailetter.ai.kr'),
+  APP_NAME: z.string().default('AI News Daily'),
+  DEFAULT_LOCALE: z.enum(['ko', 'en']).default('ko'),
+  TIMEZONE: z.string().default('Asia/Seoul'),
+
+  // Security
+  JWT_SECRET: z.string().min(32),
+  ENCRYPTION_KEY: z.string().length(32),
+  API_KEY_PREFIX: z.string().default('and_'),
+
+  // Monitoring
+  SENTRY_DSN: z.string().url().optional(),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+
+  // Feature Flags
+  ENABLE_BREAKING: z.coerce.boolean().default(true),
+  ENABLE_INSIGHTS: z.coerce.boolean().default(false),
+  ENABLE_CHROME_EXT: z.coerce.boolean().default(false),
+
+  // Meilisearch (Optional)
+  MEILI_HOST: z.string().url().optional(),
+  MEILI_MASTER_KEY: z.string().optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cachedEnv: Env | null = null;
+
+export function getEnv(): Env {
+  if (cachedEnv) return cachedEnv;
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const errors = parsed.error.flatten().fieldErrors;
+    console.error('❌ Invalid environment variables:');
+    for (const [field, messages] of Object.entries(errors)) {
+      console.error(`  ${field}: ${messages.join(', ')}`);
+    }
+    throw new Error('Invalid environment configuration. Check .env file.');
+  }
+  cachedEnv = parsed.data;
+  return cachedEnv;
+}
+
+export function resetEnvCache(): void {
+  cachedEnv = null;
+}
