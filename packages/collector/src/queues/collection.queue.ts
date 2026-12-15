@@ -1,5 +1,6 @@
 // =============================================================================
 // AI News Daily - Collection Queue (BullMQ)
+// 상시 실행 데몬용: 스케줄 수집 작업 + 완료 콜백 체이닝
 // =============================================================================
 
 import { Queue, Worker, Job } from 'bullmq';
@@ -10,26 +11,35 @@ import { RSSCollector } from '../collectors/rss.collector';
 import { HackerNewsCollector } from '../collectors/hackernews.collector';
 import { GitHubTrendingCollector } from '../collectors/github-trending.collector';
 import { ArxivCollector } from '../collectors/arxiv.collector';
-import { SourcePlatform } from '@prisma/client';
 
-const env = getEnv();
+export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv';
 
-const connection = {
-  host: new URL(env.REDIS_URL).hostname,
-  port: parseInt(new URL(env.REDIS_URL).port || '6379'),
-};
+/** Redis 연결 옵션 (redis://user:pass@host:port 지원) */
+function getRedisConnection() {
+  const env = getEnv();
+  const parsed = new URL(env.REDIS_URL);
+  return {
+    host: parsed.hostname,
+    port: parseInt(parsed.port || '6379'),
+    ...(parsed.username ? { username: parsed.username } : {}),
+    ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
+  };
+}
 
 export class CollectionQueue {
   private queue: Queue;
   private worker: Worker;
+  private onCompleteCallbacks: Array<(source: string) => void> = [];
 
   constructor() {
+    const connection = getRedisConnection();
+
     this.queue = new Queue('collection', { connection });
     this.worker = new Worker(
       'collection',
       async (job: Job) => {
         const { source } = job.data;
-        console.log(`[CollectionQueue] Processing job: ${source}`);
+        console.log(`[CollectionQueue] ▶ 수집 시작: ${source}`);
 
         switch (source) {
           case 'x':
@@ -54,67 +64,99 @@ export class CollectionQueue {
             throw new Error(`Unknown source: ${source}`);
         }
       },
-      { connection }
+      { connection, concurrency: 1 } // 수집은 순차 실행 (rate limit 고려)
     );
 
     this.worker.on('completed', (job) => {
-      console.log(`[CollectionQueue] Job completed: ${job.id}`);
+      const source = job.data?.source || 'unknown';
+      console.log(`[CollectionQueue] ✅ 수집 완료: ${source}`);
+      // 체이닝 콜백 (처리 파이프라인 트리거 등)
+      for (const cb of this.onCompleteCallbacks) {
+        try {
+          cb(source);
+        } catch (e) {
+          console.error('[CollectionQueue] 콜백 오류:', e);
+        }
+      }
     });
 
     this.worker.on('failed', (job, err) => {
-      console.error(`[CollectionQueue] Job failed: ${job?.id}`, err);
+      console.error(`[CollectionQueue] ❌ 수집 실패: ${job?.data?.source}`, err.message);
     });
   }
 
-  async addJob(source: 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv', delay = 0): Promise<void> {
+  /** 수집 완료 후 실행할 콜백 등록 (처리 파이프라인 체이닝용) */
+  onCollected(callback: (source: string) => void): void {
+    this.onCompleteCallbacks.push(callback);
+  }
+
+  async addJob(source: CollectionSource, delay = 0): Promise<void> {
     await this.queue.add('collect', { source }, { delay });
-    console.log(`[CollectionQueue] Added job for ${source}`);
+    console.log(`[CollectionQueue] ➕ 작업 추가: ${source}`);
   }
 
+  /**
+   * 반복 수집 스케줄 등록
+   * API 키가 필요한 소스는 미설정 시 건너뜀 (로그 표시)
+   */
   async scheduleRecurring(): Promise<void> {
-    // X: every 15 minutes
-    await this.queue.add('collect-x', { source: 'x' }, {
-      repeat: { pattern: '*/15 * * * *' },
+    const env = getEnv();
+    const scheduled: string[] = [];
+
+    // X: 15분마다 (X_BEARER_TOKEN 필요)
+    if (env.X_BEARER_TOKEN) {
+      await this.addRepeat('collect-x', 'x', '*/15 * * * *');
+      scheduled.push('X (15분)');
+    } else {
+      console.log('[CollectionQueue] ⏭️  X 건너뜀 (X_BEARER_TOKEN 미설정)');
+    }
+
+    // YouTube: 30분마다 (YOUTUBE_API_KEY 필요)
+    if (env.YOUTUBE_API_KEY) {
+      await this.addRepeat('collect-youtube', 'youtube', '*/30 * * * *');
+      scheduled.push('YouTube (30분)');
+    } else {
+      console.log('[CollectionQueue] ⏭️  YouTube 건너뜀 (YOUTUBE_API_KEY 미설정)');
+    }
+
+    // RSS: 매시 정각 (키 불필요)
+    await this.addRepeat('collect-rss', 'rss', '0 * * * *');
+    scheduled.push('RSS (1시간)');
+
+    // Hacker News: 매시 30분 (키 불필요)
+    await this.addRepeat('collect-hackernews', 'hackernews', '30 * * * *');
+    scheduled.push('Hacker News (1시간)');
+
+    // GitHub Trending: 6시간마다 (키 없어도 작동, GITHUB_TOKEN 있으면 더 빠름)
+    await this.addRepeat('collect-github', 'github', '0 */6 * * *');
+    scheduled.push('GitHub (6시간)');
+
+    // arXiv: 12시간마다 (키 불필요)
+    await this.addRepeat('collect-arxiv', 'arxiv', '0 */12 * * *');
+    scheduled.push('arXiv (12시간)');
+
+    console.log(`[CollectionQueue] 📅 반복 스케줄 등록: ${scheduled.join(', ')}`);
+  }
+
+  private async addRepeat(name: string, source: CollectionSource, pattern: string): Promise<void> {
+    // 중복 등록 방지: 기존 repeatable 제거 후 재등록
+    await this.queue.removeRepeatable(name, { pattern });
+    await this.queue.add(name, { source }, {
+      repeat: { pattern },
       removeOnComplete: 10,
       removeOnFail: 5,
     });
+  }
 
-    // YouTube: every 30 minutes
-    await this.queue.add('collect-youtube', { source: 'youtube' }, {
-      repeat: { pattern: '*/30 * * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    // RSS: every hour
-    await this.queue.add('collect-rss', { source: 'rss' }, {
-      repeat: { pattern: '0 * * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    // Hacker News: every hour (무료 API, rate limit 여유)
-    await this.queue.add('collect-hackernews', { source: 'hackernews' }, {
-      repeat: { pattern: '30 * * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    // GitHub Trending: every 6 hours (키 없이 분당 10회 제한 → 여유 있게)
-    await this.queue.add('collect-github', { source: 'github' }, {
-      repeat: { pattern: '0 */6 * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    // arXiv: every 12 hours (논문 발행 주기 고려)
-    await this.queue.add('collect-arxiv', { source: 'arxiv' }, {
-      repeat: { pattern: '0 */12 * * *' },
-      removeOnComplete: 10,
-      removeOnFail: 5,
-    });
-
-    console.log('[CollectionQueue] Scheduled recurring jobs');
+  /** 큐 상태 조회 (모니터링용) */
+  async getStatus(): Promise<{ waiting: number; active: number; completed: number; failed: number }> {
+    const counts = await this.queue.getJobCounts('waiting', 'active', 'completed', 'failed');
+    return {
+      waiting: counts.waiting || 0,
+      active: counts.active || 0,
+      completed: counts.completed || 0,
+      failed: counts.failed || 0,
+    };
   }
 
   async close(): Promise<void> {

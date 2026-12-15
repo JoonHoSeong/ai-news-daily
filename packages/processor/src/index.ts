@@ -10,4 +10,5 @@ export { CategorizationService } from './pipeline/categorization';
 export { EnrichmentService } from './pipeline/enrichment';
 export { ReactionCollectionService } from './pipeline/reactions';
 export { RelatedContentService } from './pipeline/related';
+export { ProcessingQueue } from './queues/processing.queue';
 export type { Cluster, RawItem, ProcessingResult } from './types';

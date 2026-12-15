@@ -23,6 +23,9 @@
     "db:seed": "turbo run db:seed",
     "db:studio": "turbo run db:studio",
     "dev:setup": "bash scripts/dev-setup.sh",
+    "workers": "tsx scripts/start-workers.ts",
+    "pipeline": "tsx scripts/run-pipeline.ts",
+    "backfill": "tsx scripts/backfill-perspectives.ts",
     "clean": "turbo run clean && rm -rf node_modules .turbo",
     "changeset": "changeset",
     "version": "changeset version && pnpm install",
@@ -33,6 +36,7 @@
     "@types/node": "^20.14.10",
     "prettier": "^3.3.3",
     "prisma": "^5.22.0",
+    "tsx": "^4.16.2",
     "turbo": "^2.0.14",
     "typescript": "^5.5.3"
   },
