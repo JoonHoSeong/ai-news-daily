@@ -32,11 +32,15 @@
     "@changesets/cli": "^2.27.7",
     "@types/node": "^20.14.10",
     "prettier": "^3.3.3",
+    "prisma": "^5.22.0",
     "turbo": "^2.0.14",
     "typescript": "^5.5.3"
   },
   "packageManager": "pnpm@9.6.0",
   "engines": {
     "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
   }
 }

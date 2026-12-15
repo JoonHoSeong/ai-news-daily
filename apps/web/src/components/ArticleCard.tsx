@@ -98,7 +98,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
         <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
           <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
           {sourceText && <span>{sourceText}</span>}
-          {article.ticker && (
+          {article.ticker && article.changePercent !== undefined && (
             <span className="font-mono text-primary">{article.ticker} {article.changePercent >= 0 ? '+' : ''}{article.changePercent}%</span>
           )}
         </div>

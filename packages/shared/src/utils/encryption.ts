@@ -2,7 +2,7 @@
 // AI News Daily - Encryption Utilities (AES-256-GCM)
 // =============================================================================
 
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto';
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync, createHash } from 'crypto';
 import { getEnv } from '../config';
 
 const ALGORITHM = 'aes-256-gcm';

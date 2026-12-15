@@ -53,28 +53,29 @@
     }
   },
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
+    "build": "tsup src/index.ts",
+    "dev": "tsup src/index.ts --watch",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:migrate:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio",
+    "db:generate": "prisma generate --schema=../../prisma/schema.prisma",
+    "db:push": "prisma db push --schema=../../prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema=../../prisma/schema.prisma",
+    "db:migrate:deploy": "prisma migrate deploy --schema=../../prisma/schema.prisma",
+    "db:studio": "prisma studio --schema=../../prisma/schema.prisma",
     "clean": "rm -rf dist node_modules/.prisma"
   },
   "dependencies": {
-    "zod": "^3.23.8",
+    "@prisma/client": "5.22.0",
+    "crypto": "^1.0.1",
     "date-fns": "^3.6.0",
-    "crypto": "^1.0.1"
+    "ioredis": "^6.2.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@ai-news/tsconfig": "workspace:*",
     "@types/node": "^20.14.10",
-    "prisma": "^5.17.0",
+    "prisma": "5.22.0",
     "tsup": "^8.2.4",
     "typescript": "^5.5.3",
     "vitest": "^2.0.4"

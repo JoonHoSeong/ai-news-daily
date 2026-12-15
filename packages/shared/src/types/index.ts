@@ -14,7 +14,13 @@ export type Category =
 
 export type SourcePlatform = 'X' | 'THREADS' | 'YOUTUBE' | 'WEB' | 'RSS' | 'WEBHOOK';
 
-export type ArticleStatus = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ARCHIVED' | 'FAILED';
+export enum ArticleStatus {
+  DRAFT = 'DRAFT',
+  PENDING_REVIEW = 'PENDING_REVIEW',
+  PUBLISHED = 'PUBLISHED',
+  ARCHIVED = 'ARCHIVED',
+  FAILED = 'FAILED',
+}
 
 export type SubscriptionFrequency = 'DAILY' | 'WEEKLY' | 'BREAKING' | 'MONTHLY';
 
@@ -98,8 +104,14 @@ export interface ArticleSummary {
   engagementComments: number;
   sentimentScore?: number;
   ogImageUrl?: string;
+  status: ArticleStatus;
   publishedAt: Date;
+  updatedAt: Date;
+  ticker?: string;
+  changePercent?: number;
+  sources?: SourceInput[];
   reactions?: ReactionSummary[];
+  relatedArticles?: RelatedArticleInput[];
 }
 
 export interface ReactionSummary {
@@ -109,6 +121,7 @@ export interface ReactionSummary {
   text: string;
   likes: number;
   publishedAt?: Date;
+  sourceUrl?: string;
 }
 
 export interface CategoryConfig {
@@ -117,7 +130,7 @@ export interface CategoryConfig {
   maxItems: number;
   sourcePlatforms: SourcePlatform[];
   updateFrequency: 'realtime' | 'hourly' | 'daily' | 'weekly';
-  sortBy: 'engagement' | 'velocity' | 'recency' | 'editorial' | 'chronological';
+  sortBy: 'engagement' | 'velocity' | 'recency' | 'editorial' | 'chronological' | 'relevance';
   disclaimer?: boolean;
   pagination?: boolean;
 }

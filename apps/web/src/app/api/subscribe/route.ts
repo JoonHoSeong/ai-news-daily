@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: locale === 'ko'
+      message: data.locale === 'ko'
         ? '구독 신청이 완료되었습니다. 확인 이메일을 발송했습니다.'
         : 'Subscription successful. Confirmation email sent.',
     });

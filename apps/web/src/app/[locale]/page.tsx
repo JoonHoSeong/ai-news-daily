@@ -11,7 +11,7 @@ import { getArticlesByCategory } from '@/lib/articles';
 import { Category } from '@ai-news/shared/types';
 
 export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
-  const t = await getTranslations(params.locale, 'home');
+  const t = await getTranslations('home');
   return {
     title: t('title'),
     description: t('description'),
@@ -27,7 +27,7 @@ const CATEGORIES: Category[] = ['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHE
 
 export default async function HomePage({ params }: { params: { locale: string } }) {
   const locale = params.locale as 'ko' | 'en';
-  const t = await getTranslations(locale, 'home');
+  const t = await getTranslations('home');
 
   // 카테고리별 기사 병렬 조회
   const articlesByCategory = await Promise.all(

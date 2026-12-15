@@ -10,14 +10,14 @@ import { getArticleBySlug, getSameDayArticles, getPrevNextArticles } from '@/lib
 import { Category } from '@ai-news/shared/types';
 
 interface PageProps {
-  params: { locale: string; date: string; sequence: string };
+  params: { locale: 'ko' | 'en'; date: string; sequence: string };
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const article = await getArticleBySlug(params.locale, params.date, parseInt(params.sequence));
   if (!article) return { title: 'Article Not Found' };
 
-  const t = await getTranslations(params.locale, 'article');
+  const t = await getTranslations('article');
   const title = params.locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
 
   return {

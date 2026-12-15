@@ -1,11 +1,27 @@
 // =============================================================================
-// AI News Daily - Database Seed Script
+// AI News Daily - Database Seed Script (Fixed)
 // =============================================================================
 
-import { PrismaClient, Category, SourcePlatform, ArticleStatus, SubscriptionFrequency, SubscriptionStatus } from '@prisma/client';
+import { PrismaClient, Category, SourcePlatform, ArticleStatus, SubscriptionFrequency, SubscriptionStatus, JobStatus } from '@prisma/client';
 import { deterministicHash } from '../packages/shared/src/utils/encryption';
 
 const prisma = new PrismaClient();
+
+function mapSource(source: any) {
+  return {
+    url: source.url,
+    platform: source.platform,
+    author: source.author,
+    authorUrl: source.authorUrl,
+    title: source.title,
+    publishedAt: source.publishedAt,
+    engagementLikes: source.engagement?.likes || 0,
+    engagementRetweets: source.engagement?.retweets || 0,
+    engagementReplies: source.engagement?.comments || 0,
+    engagementViews: source.engagement?.views || 0,
+    language: source.language || 'ko',
+  };
+}
 
 async function main() {
   console.log('🌱 Seeding database...');
@@ -247,7 +263,7 @@ async function main() {
     const created = await prisma.article.create({
       data: {
         ...article,
-        sources: { create: sources },
+        sources: { create: sources.map(mapSource) },
         reactions: { create: reactions },
         relatedArticles: { create: relatedArticles },
       },

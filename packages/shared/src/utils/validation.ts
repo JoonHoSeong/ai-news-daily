@@ -9,7 +9,7 @@ import { Category, SourcePlatform, ArticleStatus, SubscriptionFrequency, Subscri
 export const schemas = {
   email: z.string().email().max(254).toLowerCase(),
   slug: z.string().regex(/^\d{4}-\d{2}-\d{2}\/\d+$/),
-  url: z.string().url({ protocols: ['https'] }).max(2048),
+  url: z.string().url().max(2048).refine(url => url.startsWith('https://'), 'URL must use HTTPS'),
   locale: z.enum(['ko', 'en']),
   category: z.enum(['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHER', 'BREAKING', 'INSIGHTS']),
   sourcePlatform: z.enum(['X', 'THREADS', 'YOUTUBE', 'WEB', 'RSS', 'WEBHOOK']),
@@ -65,10 +65,13 @@ export function createQueryValidator<T extends z.ZodTypeAny>(schema: T) {
 export class ValidationError extends Error {
   public readonly fieldErrors: Record<string, string[]>;
 
-  constructor(fieldErrors: Record<string, string[]>) {
+  constructor(fieldErrors: Record<string, string[] | undefined>) {
     super('Validation failed');
     this.name = 'ValidationError';
-    this.fieldErrors = fieldErrors;
+    // Convert undefined to empty array
+    this.fieldErrors = Object.fromEntries(
+      Object.entries(fieldErrors).map(([key, value]) => [key, value || []])
+    );
   }
 
   toJSON() {

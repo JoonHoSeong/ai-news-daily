@@ -2,7 +2,7 @@
 // AI News Daily - Article Data Fetching (Client/Server)
 // =============================================================================
 
-import { ArticleSummary, Category } from '@ai-news/shared/types';
+import { ArticleSummary, Category, ArticleStatus } from '@ai-news/shared/types';
 import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
 
 // Mock data for development - replace with actual API calls
@@ -28,8 +28,10 @@ const MOCK_ARTICLES: ArticleSummary[] = [
     engagementViews: 2800000,
     engagementComments: 1200,
     sentimentScore: 0.72,
+    status: ArticleStatus.PUBLISHED,
     ogImageUrl: 'https://pbs.twimg.com/media/Gxyz123.jpg',
     publishedAt: new Date('2026-12-14T22:47:12Z'),
+    updatedAt: new Date('2026-12-14T22:47:12Z'),
     sources: [
       { url: 'https://x.com/OpenAI/status/2132557293476823050', platform: 'X', author: 'OpenAI', authorUrl: 'https://x.com/OpenAI', title: 'Introducing Skydive', publishedAt: new Date('2026-12-14T22:00:00Z'), engagement: { likes: 44304, retweets: 2855, views: 2800000, comments: 1200 }, language: 'en' },
     ],
@@ -62,8 +64,10 @@ const MOCK_ARTICLES: ArticleSummary[] = [
     engagementViews: 1800000,
     engagementComments: 2100,
     sentimentScore: 0.65,
+    status: ArticleStatus.PUBLISHED,
     ogImageUrl: 'https://pbs.twimg.com/media/Gxyz456.jpg',
     publishedAt: new Date('2026-12-14T22:47:12Z'),
+    updatedAt: new Date('2026-12-14T22:47:12Z'),
     sources: [
       { url: 'https://x.com/deepseek_ai/status/2132452693746864478', platform: 'X', author: 'deepseek_ai', authorUrl: 'https://x.com/deepseek_ai', title: 'DeepSeek-V4.1-Flash-1214 Release', publishedAt: new Date('2026-12-14T20:00:00Z'), engagement: { likes: 40900, retweets: 8500, views: 1800000, comments: 2100 }, language: 'en' },
     ],
@@ -95,8 +99,10 @@ const MOCK_ARTICLES: ArticleSummary[] = [
     engagementViews: 520000,
     engagementComments: 3400,
     sentimentScore: 0.88,
+    status: ArticleStatus.PUBLISHED,
     ogImageUrl: 'https://i.ytimg.com/vi/claude-widgets/maxresdefault.jpg',
     publishedAt: new Date('2026-12-14T22:47:12Z'),
+    updatedAt: new Date('2026-12-14T22:47:12Z'),
     sources: [
       { url: 'https://x.com/claudeai/status/2132534213522149429', platform: 'X', author: 'claudeai', authorUrl: 'https://x.com/claudeai', title: 'Claude Widgets Beta Launch', publishedAt: new Date('2026-12-14T21:00:00Z'), engagement: { likes: 46000, retweets: 8900, views: 2100000, comments: 3400 }, language: 'en' },
     ],
@@ -126,8 +132,10 @@ const MOCK_ARTICLES: ArticleSummary[] = [
     engagementViews: 890000,
     engagementComments: 1500,
     sentimentScore: 0.55,
+    status: ArticleStatus.PUBLISHED,
     ogImageUrl: 'https://pbs.twimg.com/media/Gxyz789.jpg',
     publishedAt: new Date('2026-12-14T22:47:12Z'),
+    updatedAt: new Date('2026-12-14T22:47:12Z'),
     sources: [
       { url: 'https://x.com/GeminiApp/status/2132521556450701476', platform: 'X', author: 'GeminiApp', authorUrl: 'https://x.com/GeminiApp', title: 'Gemini Agent Korea Launch', publishedAt: new Date('2026-12-14T20:30:00Z'), engagement: { likes: 14817, retweets: 3200, views: 890000, comments: 1500 }, language: 'ko' },
     ],
@@ -157,8 +165,10 @@ const MOCK_ARTICLES: ArticleSummary[] = [
     engagementViews: 10300000,
     engagementComments: 8500,
     sentimentScore: 0.15,
+    status: ArticleStatus.PUBLISHED,
     ogImageUrl: 'https://pbs.twimg.com/media/Gxyz000.jpg',
     publishedAt: new Date('2026-12-14T22:47:12Z'),
+    updatedAt: new Date('2026-12-14T22:47:12Z'),
     sources: [
       { url: 'https://x.com/xibi_ovo/status/2132261379663180276', platform: 'X', author: 'xibi_ovo', authorUrl: 'https://x.com/xibi_ovo', title: 'Life Grading Prompt', publishedAt: new Date('2026-12-13T15:00:00Z'), engagement: { likes: 19684, retweets: 4200, views: 10300000, comments: 8500 }, language: 'ko' },
     ],
@@ -185,12 +195,12 @@ export async function getSameDayArticles(locale: 'ko' | 'en', date: string, sequ
   return MOCK_ARTICLES.filter(a => a.date.toISOString().split('T')[0] === date && a.sequence !== sequence).slice(0, 5);
 }
 
-export async function getPrevNextArticles(locale: 'ko' | 'en', date: string, sequence: number): Promise<{ prev: ArticleSummary | null; next: ArticleSummary | null }> {
+export async function getPrevNextArticles(locale: 'ko' | 'en', date: string, sequence: number): Promise<{ prev: ArticleSummary | undefined; next: ArticleSummary | undefined }> {
   const sameDay = MOCK_ARTICLES.filter(a => a.date.toISOString().split('T')[0] === date).sort((a, b) => a.sequence - b.sequence);
   const currentIndex = sameDay.findIndex(a => a.sequence === sequence);
   return {
-    prev: currentIndex > 0 ? sameDay[currentIndex - 1] : null,
-    next: currentIndex < sameDay.length - 1 ? sameDay[currentIndex + 1] : null,
+    prev: currentIndex > 0 ? sameDay[currentIndex - 1] : undefined,
+    next: currentIndex < sameDay.length - 1 ? sameDay[currentIndex + 1] : undefined,
   };
 }
 

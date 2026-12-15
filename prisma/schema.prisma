@@ -203,6 +203,8 @@ model Subscriber {
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
 
+  emailLogs       EmailLog[]
+
   @@index([status, frequency])
   @@index([email])
 }
@@ -332,7 +334,7 @@ model ApiKey {
   id          String   @id @default(cuid())
   name        String
   keyHash     String
-  prefix      String
+  prefix      String   @unique
   scopes      String[]
   rateLimit   Int      @default(1000)
   expiresAt   DateTime?
