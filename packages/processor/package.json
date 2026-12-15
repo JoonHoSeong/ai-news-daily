@@ -1,0 +1,37 @@
+{
+  "name": "@ai-news/processor",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts",
+    "dev": "tsup src/index.ts --watch",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist node_modules/.prisma"
+  },
+  "dependencies": {
+    "@ai-news/shared": "workspace:*",
+    "@prisma/client": "5.22.0",
+    "bullmq": "^5.8.3",
+    "ioredis": "^5.4.1",
+    "openai": "^4.104.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "prisma": "5.22.0",
+    "tsup": "^8.2.4",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.4"
+  }
+}
