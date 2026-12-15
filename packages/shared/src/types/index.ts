@@ -148,6 +148,8 @@ export interface ArticleSummary {
   // 다중 관점 보도
   storyId?: string;
   perspective: Perspective;
+  /** 같은 스토리의 관점 기사 수 (목록 표시용) */
+  perspectiveCount?: number;
 }
 
 export interface ReactionSummary {

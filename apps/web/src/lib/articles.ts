@@ -61,6 +61,7 @@ function mapArticle(article: any): ArticleSummary {
     updatedAt: article.updatedAt,
     perspective: (article.perspective || 'NEUTRAL') as Perspective,
     storyId: article.storyId ?? undefined,
+    perspectiveCount: article.perspectiveCount ?? undefined,
     sources: (article.sources || []).map((s: any) => ({
       url: s.url,
       platform: s.platform,
@@ -118,7 +119,21 @@ export async function getArticlesByCategory(category: Category, locale: 'ko' | '
     take: config.maxItems,
   });
 
-  return articles.map(mapArticle);
+  // 각 스토리의 관점 수 조회 (배지 표시용)
+  const storyIds = articles.map(a => a.storyId).filter(Boolean) as string[];
+  const counts = storyIds.length > 0
+    ? await prisma.article.groupBy({
+        by: ['storyId'],
+        where: { storyId: { in: storyIds } },
+        _count: { _all: true },
+      })
+    : [];
+  const countMap = new Map(counts.map(c => [c.storyId, c._count._all]));
+
+  return articles.map(a => ({
+    ...mapArticle(a),
+    perspectiveCount: a.storyId ? countMap.get(a.storyId) : undefined,
+  }));
 }
 
 /**

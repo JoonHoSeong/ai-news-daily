@@ -117,22 +117,27 @@ export class ProcessingPipeline {
     const storyId = randomUUID();
     const now = new Date();
 
-    // STEP 2: 정치적 쟁점이 있으면 진보/보수 관점 병렬 생성
+    // STEP 2: 모든 스토리에서 항상 3명의 기자 병렬 생성 (차별화 핵심)
+    // - 사실만 기자: 중립 요약
+    // - 진보 기자: 사회적 형평/노동/기업 책임 관점
+    // - 보수 기자: 시장 자유/혁신/국가 경쟁력 관점
     const perspectiveSummaries: Array<{ perspective: Perspective; summary: typeof neutralSummary }> = [
       { perspective: 'NEUTRAL', summary: neutralSummary },
     ];
 
     if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
       console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
-
-      const [progressive, conservative] = await Promise.all([
-        this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
-        this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
-      ]);
-
-      if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
-      if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
+    } else {
+      console.log('[Processor] 🎭 분야별 3인 기자 병렬 생성 (사실만/진보/보수)');
     }
+
+    const [progressive, conservative] = await Promise.all([
+      this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
+      this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
+    ]);
+
+    if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
+    if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
 
     // Engagement 집계 (모든 관점이 동일 소스 공유)
     const engagement = cluster.items.reduce(

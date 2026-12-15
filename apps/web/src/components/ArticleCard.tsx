@@ -9,7 +9,7 @@ import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
 import { formatTimeAgo, formatNumber } from '@/lib/utils';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { ExternalLink, Share2, MessageSquare, Heart, Eye } from 'lucide-react';
+import { ExternalLink, Share2, MessageSquare, Heart, Eye, Scale } from 'lucide-react';
 
 interface ArticleCardProps {
   article: ArticleSummary;
@@ -136,6 +136,17 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
         <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
         {sourceText && <span>{sourceText}</span>}
       </div>
+
+      {/* 다중 관점 배지: 같은 스토리에 진보/보수 기사가 있을 때 */}
+      {(article.perspectiveCount ?? 0) > 1 && (
+        <a
+          href={`/${locale}/d/${article.slug}`}
+          className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-gradient-to-r from-red-500/10 via-gray-500/10 to-blue-500/10 border border-border text-muted-foreground hover:border-foreground/30 transition-colors"
+        >
+          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+          {locale === 'ko' ? `관점 ${article.perspectiveCount}개 모두 보기` : `View all ${article.perspectiveCount} perspectives`}
+        </a>
+      )}
 
       {article.reactions && article.reactions.length > 0 && (
         <details className="mt-3 group/open:opacity-100 opacity-60 transition-opacity">
