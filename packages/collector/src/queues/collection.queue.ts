@@ -7,6 +7,10 @@ import { getEnv } from '@ai-news/shared/config';
 import { XCollector } from '../collectors/x.collector';
 import { YouTubeCollector } from '../collectors/youtube.collector';
 import { RSSCollector } from '../collectors/rss.collector';
+import { HackerNewsCollector } from '../collectors/hackernews.collector';
+import { RedditCollector } from '../collectors/reddit.collector';
+import { GitHubTrendingCollector } from '../collectors/github-trending.collector';
+import { ArxivCollector } from '../collectors/arxiv.collector';
 import { SourcePlatform } from '@prisma/client';
 
 const env = getEnv();
@@ -38,6 +42,18 @@ export class CollectionQueue {
           case 'rss':
             await new RSSCollector().collect();
             break;
+          case 'hackernews':
+            await new HackerNewsCollector().collect();
+            break;
+          case 'reddit':
+            await new RedditCollector().collect();
+            break;
+          case 'github':
+            await new GitHubTrendingCollector().collect();
+            break;
+          case 'arxiv':
+            await new ArxivCollector().collect();
+            break;
           default:
             throw new Error(`Unknown source: ${source}`);
         }
@@ -54,7 +70,7 @@ export class CollectionQueue {
     });
   }
 
-  async addJob(source: 'x' | 'youtube' | 'rss', delay = 0): Promise<void> {
+  async addJob(source: 'x' | 'youtube' | 'rss' | 'hackernews' | 'reddit' | 'github' | 'arxiv', delay = 0): Promise<void> {
     await this.queue.add('collect', { source }, { delay });
     console.log(`[CollectionQueue] Added job for ${source}`);
   }
@@ -77,6 +93,34 @@ export class CollectionQueue {
     // RSS: every hour
     await this.queue.add('collect-rss', { source: 'rss' }, {
       repeat: { pattern: '0 * * * *' },
+      removeOnComplete: 10,
+      removeOnFail: 5,
+    });
+
+    // Hacker News: every hour (무료 API, rate limit 여유)
+    await this.queue.add('collect-hackernews', { source: 'hackernews' }, {
+      repeat: { pattern: '30 * * * *' },
+      removeOnComplete: 10,
+      removeOnFail: 5,
+    });
+
+    // Reddit: every 2 hours (rate limit 고려)
+    await this.queue.add('collect-reddit', { source: 'reddit' }, {
+      repeat: { pattern: '0 */2 * * *' },
+      removeOnComplete: 10,
+      removeOnFail: 5,
+    });
+
+    // GitHub Trending: every 6 hours (rate limit 엄격)
+    await this.queue.add('collect-github', { source: 'github' }, {
+      repeat: { pattern: '0 */6 * * *' },
+      removeOnComplete: 10,
+      removeOnFail: 5,
+    });
+
+    // arXiv: every 12 hours (논문 발행 주기 고려)
+    await this.queue.add('collect-arxiv', { source: 'arxiv' }, {
+      repeat: { pattern: '0 */12 * * *' },
       removeOnComplete: 10,
       removeOnFail: 5,
     });
