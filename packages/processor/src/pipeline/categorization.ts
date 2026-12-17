@@ -2,7 +2,7 @@
 // AI News Daily - Categorization Service
 // =============================================================================
 
-import { Category } from '@ai-news/shared/types';
+import { Category, Section, getSectionFromCategory } from '@ai-news/shared/types';
 import { Cluster, SummaryResult } from '../types';
 
 export class CategorizationService {
@@ -13,6 +13,13 @@ export class CategorizationService {
     // TODO: Implement more sophisticated categorization
     // For now, use the category from LLM summary or default to TODAY
     return (summary.category as Category) || 'TODAY';
+  }
+
+  /**
+   * 카테고리에서 섹션(대분류) 결정
+   */
+  determineSection(category: Category): Section {
+    return getSectionFromCategory(category);
   }
 
   /**

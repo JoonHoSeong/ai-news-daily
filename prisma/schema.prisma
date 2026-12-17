@@ -16,7 +16,44 @@ datasource db {
 // ENUMS
 // ============================================================================
 
+enum Section {
+  AI_TECH       // AI/테크
+  BUSINESS      // 비즈니스/경제
+  POLICY        // 정책/사회
+  SCIENCE       // 과학/연구
+  CULTURE       // 문화/라이프
+}
+
 enum Category {
+  // AI_TECH 섹션
+  AI_ML
+  SEMICONDUCTOR
+  ROBOTICS
+  BIGTECH
+  STARTUP
+  SECURITY
+  DEVELOPER
+  QUANTUM
+  GENERAL_TECH
+
+  // BUSINESS 섹션
+  BUSINESS
+  FINTECH
+  GAMING
+  BIO_HEALTH
+
+  // POLICY 섹션
+  POLICY
+  SPACE
+  ENERGY
+
+  // SCIENCE 섹션
+  SCIENCE
+
+  // CULTURE 섹션
+  GENERAL
+
+  // 레거시/특수
   TODAY
   YOUTUBE
   FEATURES
@@ -93,6 +130,7 @@ model Article {
   summaryEn              String?           @db.Text
   contentKo              String?           @db.Text
   contentEn              String?           @db.Text
+  section                Section           @default(AI_TECH)
   category               Category
   tags                   String[]          @default([])
   sourceType             SourcePlatform
@@ -130,7 +168,9 @@ model Article {
 
   @@unique([date, sequence])
   @@index([date(sort: Desc), category])
+  @@index([date(sort: Desc), section])
   @@index([category, publishedAt(sort: Desc)])
+  @@index([section, publishedAt(sort: Desc)])
   @@index([status, publishedAt(sort: Desc)])
   @@index([slug])
   @@index([storyId])

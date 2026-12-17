@@ -241,7 +241,7 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
 1. 제목: 핵심 내용을 한 줄로, 클릭베이트 없이, 60자 이내
 2. 요약: 3-5문장, 사실 위주, 수치/날짜/이름/회사명 반드시 명시
 3. 출처: 모든 주장에 원문 링크 인덱스([0], [1] 등) 병기
-4. 카테고리: TODAY/YOUTUBE/FEATURES/MARKETS/OTHER/BREAKING/INSIGHTS 중 하나
+4. 카테고리: TODAY/YOUTUBE/FEATURES/MARKETS/OTHER/BREAKING/INSIGHTS/AI_ML/SEMICONDUCTOR/ROBOTICS/STARTUP/BIGTECH/SECURITY/BIO_HEALTH/FINTECH/GAMING/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/GENERAL_TECH/SCIENCE/BUSINESS/STARTUP/GENERAL/SEMICONDUCTOR/ROBOTICS/AI_ML/BIGTECH/SECURITY/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/BIO_HEALTH/FINTECH/GAMING/POLICY/QUANTUM 중 하나
 5. 태그: 핵심 키워드 3-5개 (영문/한글 혼용 가능)
 6. 편향 금지: 특정 기업/인물 찬양/비방 금지, 중립적 어조
 7. 순수 한국어만 사용 (외국어 금지)
@@ -391,7 +391,7 @@ ${sourcesText}`;
     if (!Array.isArray(p.tags)) return null;
 
     // 카테고리 검증 (잘못된 값이면 TODAY로 폴백)
-    const validCategories = ['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHER', 'BREAKING', 'INSIGHTS'];
+    const validCategories = ['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHER', 'BREAKING', 'INSIGHTS', 'AI_ML', 'SEMICONDUCTOR', 'ROBOTICS', 'STARTUP', 'BIGTECH', 'SECURITY', 'BIO_HEALTH', 'FINTECH', 'GAMING', 'POLICY', 'SPACE', 'ENERGY', 'QUANTUM', 'DEVELOPER', 'GENERAL_TECH', 'SCIENCE', 'BUSINESS', 'STARTUP', 'GENERAL', 'SEMICONDUCTOR', 'ROBOTICS', 'AI_ML', 'BIGTECH', 'SECURITY', 'POLICY', 'SPACE', 'ENERGY', 'QUANTUM', 'DEVELOPER', 'BIO_HEALTH', 'FINTECH', 'GAMING', 'POLICY', 'QUANTUM'];
     const category = validCategories.includes(String(p.category)) ? String(p.category) : 'TODAY';
 
     return {

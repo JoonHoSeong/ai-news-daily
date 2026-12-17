@@ -11,6 +11,7 @@
 import { HackerNewsCollector } from '../packages/collector/src/collectors/hackernews.collector';
 import { ArxivCollector } from '../packages/collector/src/collectors/arxiv.collector';
 import { GitHubTrendingCollector } from '../packages/collector/src/collectors/github-trending.collector';
+import { NewspaperRSSCollector } from '../packages/collector/src/collectors/newspaper-rss.collector';
 import { ProcessingPipeline } from '../packages/processor/src/pipeline/processor.pipeline';
 
 async function main() {
@@ -45,6 +46,11 @@ async function main() {
         name: 'GitHub Trending',
         fn: () => new GitHubTrendingCollector().collect(),
         enabled: !sourceFilter || sourceFilter === 'github' || sourceFilter === 'all',
+      },
+      {
+        name: 'Newspaper RSS',
+        fn: () => new NewspaperRSSCollector().collect(),
+        enabled: !sourceFilter || sourceFilter === 'newspaper' || sourceFilter === 'all',
       },
     ];
 

@@ -2,7 +2,6 @@
 // AI News Daily - arXiv Collector
 // 무료 공개 API (인증 불필요)
 // 차별점: 학술 연구 최신 논문 추적 → "뉴스가 되기 전"의 원천 소스
-//         산업계 발표보다 수 주 먼저 연구 트렌드 포착 가능
 // =============================================================================
 
 import { PrismaClient, SourcePlatform } from '@prisma/client';
@@ -113,13 +112,13 @@ export class ArxivCollector {
     while ((match = entryRegex.exec(xmlText)) !== null) {
       const entryXml = match[1];
 
-      const getId = (tag: string) => entryXml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1]?.trim() || '';
-      const getText = (tag: string) => getId(tag).replace(/<!\[CDATA\[|\]\]>/g, '').trim();
+      const get = (tag: string) => entryXml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1]?.trim() || '';
+      const getText = (tag: string) => get(tag).replace(/<!\[CDATA\[|\]\]>/g, '').trim();
 
-      const id = getId('id');
-      const title = getText('title').replace(/\s+/g, ' ');
-      const summary = getText('summary').replace(/\s+/g, ' ');
-      const published = getText('published');
+      const id = get('id');
+      const title = getText('title');
+      const summary = getText('summary');
+      const published = get('published');
       const updated = getText('updated');
 
       // 저자 추출
@@ -213,7 +212,7 @@ export class ArxivCollector {
   ): Promise<void> {
     await prisma.collectionLog.create({
       data: {
-        sourcePlatform: SourcePlatform.RSS, // arXiv는 Atom 피드이므로 RSS로 분류
+        sourcePlatform: SourcePlatform.RSS,
         sourceId: 'arxiv',
         itemsFound: found,
         itemsNew: newItems,

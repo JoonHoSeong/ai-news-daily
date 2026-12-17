@@ -3,7 +3,32 @@
 // =============================================================================
 
 // Enums
+export type Section =
+  | 'AI_TECH'
+  | 'BUSINESS'
+  | 'POLICY'
+  | 'SCIENCE'
+  | 'CULTURE';
+
 export type Category =
+  | 'AI_ML'
+  | 'SEMICONDUCTOR'
+  | 'ROBOTICS'
+  | 'BIGTECH'
+  | 'STARTUP'
+  | 'SECURITY'
+  | 'DEVELOPER'
+  | 'QUANTUM'
+  | 'GENERAL_TECH'
+  | 'BUSINESS'
+  | 'FINTECH'
+  | 'GAMING'
+  | 'BIO_HEALTH'
+  | 'POLICY'
+  | 'SPACE'
+  | 'ENERGY'
+  | 'SCIENCE'
+  | 'GENERAL'
   | 'TODAY'
   | 'YOUTUBE'
   | 'FEATURES'
@@ -232,6 +257,160 @@ export const CATEGORY_CONFIGS: Record<Category, CategoryConfig> = {
     updateFrequency: 'weekly',
     sortBy: 'editorial',
   },
+
+  // AI_TECH 섹션
+  AI_ML: {
+    label: { ko: 'AI/머신러닝', en: 'AI/ML' },
+    description: { ko: 'AI 모델, 연구, 논문, 알고리즘', en: 'AI models, research, papers, algorithms' },
+    maxItems: 8,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  SEMICONDUCTOR: {
+    label: { ko: '반도체/하드웨어', en: 'Semiconductor/Hardware' },
+    description: { ko: 'GPU, 칩, 서버, 데이터센터', en: 'GPU, chips, servers, data centers' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  ROBOTICS: {
+    label: { ko: '로봇/자율주행', en: 'Robotics/Autonomy' },
+    description: { ko: '로봇, 자율주행, 드론', en: 'Robots, autonomous vehicles, drones' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  BIGTECH: {
+    label: { ko: '빅테크', en: 'Big Tech' },
+    description: { ko: 'Google, Meta, OpenAI, Microsoft, Apple', en: 'Google, Meta, OpenAI, Microsoft, Apple' },
+    maxItems: 8,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  STARTUP: {
+    label: { ko: '스타트업', en: 'Startups' },
+    description: { ko: '투자, 펀딩, 유니콘, 신생 기업', en: 'Investment, funding, unicorns, new ventures' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  SECURITY: {
+    label: { ko: '보안/프라이버시', en: 'Security/Privacy' },
+    description: { ko: '해킹, 보안, 개인정보, 사이버 공격', en: 'Hacking, security, privacy, cyber attacks' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  DEVELOPER: {
+    label: { ko: '개발자/오픈소스', en: 'Developer/Open Source' },
+    description: { ko: '프로그래밍, 오픈소스, 도구, 프레임워크', en: 'Programming, open source, tools, frameworks' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  QUANTUM: {
+    label: { ko: '양자컴퓨팅', en: 'Quantum Computing' },
+    description: { ko: '양자, 양자컴퓨터, 양자암호', en: 'Quantum, quantum computers, quantum crypto' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'weekly',
+    sortBy: 'relevance',
+  },
+  GENERAL_TECH: {
+    label: { ko: '일반 기술', en: 'General Tech' },
+    description: { ko: '기타 기술 소식', en: 'Other tech news' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'recency',
+  },
+
+  // BUSINESS 섹션
+  BUSINESS: {
+    label: { ko: '비즈니스/경제', en: 'Business/Economy' },
+    description: { ko: '기업 실적, M&A, 시장 동향', en: 'Corporate earnings, M&A, market trends' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  FINTECH: {
+    label: { ko: '핀테크/블록체인', en: 'Fintech/Blockchain' },
+    description: { ko: '디지털 금융, 블록체인, 암호화폐', en: 'Digital finance, blockchain, crypto' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  GAMING: {
+    label: { ko: '게임/엔터', en: 'Gaming/Entertainment' },
+    description: { ko: '게임, 메타버스, 엔터테인먼트', en: 'Gaming, metaverse, entertainment' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  BIO_HEALTH: {
+    label: { ko: '바이오/헬스', en: 'Bio/Health' },
+    description: { ko: '바이오테크, 헬스케어, 의료 AI', en: 'Biotech, healthcare, medical AI' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'weekly',
+    sortBy: 'relevance',
+  },
+
+  // POLICY 섹션
+  POLICY: {
+    label: { ko: '정책/규제', en: 'Policy/Regulation' },
+    description: { ko: 'AI 규제, 법안, 정부 정책', en: 'AI regulation, legislation, government policy' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'daily',
+    sortBy: 'relevance',
+  },
+  SPACE: {
+    label: { ko: '우주/항공', en: 'Space/Aviation' },
+    description: { ko: '우주 탐사, 위성, 항공', en: 'Space exploration, satellites, aviation' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'weekly',
+    sortBy: 'relevance',
+  },
+  ENERGY: {
+    label: { ko: '에너지/환경', en: 'Energy/Environment' },
+    description: { ko: '배터리, 탄소중립, 재생에너지', en: 'Batteries, carbon neutrality, renewable energy' },
+    maxItems: 3,
+    sourcePlatforms: ['WEB', 'RSS'],
+    updateFrequency: 'weekly',
+    sortBy: 'relevance',
+  },
+
+  // SCIENCE 섹션
+  SCIENCE: {
+    label: { ko: '과학/연구', en: 'Science/Research' },
+    description: { ko: '물리, 화학, 생물, 기초 과학', en: 'Physics, chemistry, biology, basic science' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'weekly',
+    sortBy: 'relevance',
+  },
+
+  // CULTURE 섹션
+  GENERAL: {
+    label: { ko: '일반/문화', en: 'General/Culture' },
+    description: { ko: '기술 문화, 개발자 라이프', en: 'Tech culture, developer life' },
+    maxItems: 5,
+    sourcePlatforms: ['WEB', 'RSS', 'YOUTUBE'],
+    updateFrequency: 'daily',
+    sortBy: 'recency',
+  },
 };
 
 export function getCategoryConfig(category: Category): CategoryConfig {
@@ -244,4 +423,106 @@ export function getCategoryLabel(category: Category, locale: 'ko' | 'en' = 'ko')
 
 export function getCategoryDescription(category: Category, locale: 'ko' | 'en' = 'ko'): string {
   return CATEGORY_CONFIGS[category].description[locale];
+}
+
+// =============================================================================
+// Section (대분류) Configuration
+// =============================================================================
+export type SectionConfig = {
+  label: { ko: string; en: string };
+  description: { ko: string; en: string };
+  categories: Category[];
+  icon: string;
+  color: string;
+};
+
+export const SECTION_CONFIGS: Record<Section, SectionConfig> = {
+  AI_TECH: {
+    label: { ko: 'AI/테크', en: 'AI/Tech' },
+    description: { ko: '인공지능, 반도체, 로봇, 빅테크 소식', en: 'AI, semiconductors, robotics, big tech' },
+    categories: ['AI_ML', 'SEMICONDUCTOR', 'ROBOTICS', 'BIGTECH', 'STARTUP', 'SECURITY', 'DEVELOPER', 'QUANTUM', 'GENERAL_TECH'],
+    icon: 'cpu',
+    color: 'blue',
+  },
+  BUSINESS: {
+    label: { ko: '비즈니스', en: 'Business' },
+    description: { ko: '투자, 핀테크, 게임, 바이오, 기업 소식', en: 'Investment, fintech, gaming, bio, corporate' },
+    categories: ['BUSINESS', 'FINTECH', 'GAMING', 'BIO_HEALTH'],
+    icon: 'briefcase',
+    color: 'green',
+  },
+  POLICY: {
+    label: { ko: '정책/사회', en: 'Policy/Society' },
+    description: { ko: '규제, 법안, 우주, 에너지 정책', en: 'Regulation, legislation, space, energy policy' },
+    categories: ['POLICY', 'SPACE', 'ENERGY'],
+    icon: 'scale',
+    color: 'purple',
+  },
+  SCIENCE: {
+    label: { ko: '과학/연구', en: 'Science/Research' },
+    description: { ko: '학술 연구, 기초 과학, 신기술', en: 'Academic research, basic science, emerging tech' },
+    categories: ['SCIENCE', 'ROBOTICS', 'QUANTUM'],
+    icon: 'flask-conical',
+    color: 'orange',
+  },
+  CULTURE: {
+    label: { ko: '문화/라이프', en: 'Culture/Life' },
+    description: { ko: '일반 기술 문화, 개발자 라이프', en: 'General tech culture, developer life' },
+    categories: ['GENERAL'],
+    icon: 'palette',
+    color: 'pink',
+  },
+};
+
+/**
+ * 카테고리 → 섹션 매핑
+ */
+export const CATEGORY_TO_SECTION: Record<Category, Section> = {
+  AI_ML: 'AI_TECH',
+  SEMICONDUCTOR: 'AI_TECH',
+  ROBOTICS: 'AI_TECH',
+  BIGTECH: 'AI_TECH',
+  STARTUP: 'AI_TECH',
+  SECURITY: 'AI_TECH',
+  DEVELOPER: 'AI_TECH',
+  QUANTUM: 'AI_TECH',
+  GENERAL_TECH: 'AI_TECH',
+
+  BUSINESS: 'BUSINESS',
+  FINTECH: 'BUSINESS',
+  GAMING: 'BUSINESS',
+  BIO_HEALTH: 'BUSINESS',
+
+  POLICY: 'POLICY',
+  SPACE: 'POLICY',
+  ENERGY: 'POLICY',
+
+  SCIENCE: 'SCIENCE',
+
+  GENERAL: 'CULTURE',
+
+  // 레거시 카테고리는 AI_TECH 기본값
+  TODAY: 'AI_TECH',
+  YOUTUBE: 'AI_TECH',
+  FEATURES: 'AI_TECH',
+  MARKETS: 'BUSINESS',
+  OTHER: 'AI_TECH',
+  BREAKING: 'AI_TECH',
+  INSIGHTS: 'AI_TECH',
+};
+
+export function getSectionConfig(section: Section): SectionConfig {
+  return SECTION_CONFIGS[section];
+}
+
+export function getSectionLabel(section: Section, locale: 'ko' | 'en' = 'ko'): string {
+  return SECTION_CONFIGS[section].label[locale];
+}
+
+export function getSectionFromCategory(category: Category): Section {
+  return CATEGORY_TO_SECTION[category] || 'AI_TECH';
+}
+
+export function getCategoriesBySection(section: Section): Category[] {
+  return SECTION_CONFIGS[section].categories;
 }

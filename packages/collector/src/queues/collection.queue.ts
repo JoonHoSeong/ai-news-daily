@@ -11,8 +11,9 @@ import { RSSCollector } from '../collectors/rss.collector';
 import { HackerNewsCollector } from '../collectors/hackernews.collector';
 import { GitHubTrendingCollector } from '../collectors/github-trending.collector';
 import { ArxivCollector } from '../collectors/arxiv.collector';
+import { NewspaperRSSCollector } from '../collectors/newspaper-rss.collector';
 
-export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv';
+export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv' | 'newspaper';
 
 /** Redis 연결 옵션 (redis://user:pass@host:port 지원) */
 function getRedisConnection() {
@@ -60,6 +61,9 @@ export class CollectionQueue {
           case 'arxiv':
             await new ArxivCollector().collect();
             break;
+          case 'newspaper':
+            await new NewspaperRSSCollector().collect();
+            break;
           default:
             throw new Error(`Unknown source: ${source}`);
         }
@@ -90,7 +94,7 @@ export class CollectionQueue {
     this.onCompleteCallbacks.push(callback);
   }
 
-  async addJob(source: CollectionSource, delay = 0): Promise<void> {
+  async addJob(source: 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv' | 'newspaper', delay = 0): Promise<void> {
     await this.queue.add('collect', { source }, { delay });
     console.log(`[CollectionQueue] ➕ 작업 추가: ${source}`);
   }
@@ -131,9 +135,13 @@ export class CollectionQueue {
     await this.addRepeat('collect-github', 'github', '0 */6 * * *');
     scheduled.push('GitHub (6시간)');
 
-    // arXiv: 12시간마다 (키 불필요)
-    await this.addRepeat('collect-arxiv', 'arxiv', '0 */12 * * *');
-    scheduled.push('arXiv (12시간)');
+    // arXiv: 6시간마다 (논문 발행 주기 고려)
+    await this.addRepeat('collect-arxiv', 'arxiv', '0 */6 * * *');
+    scheduled.push('arXiv (6시간)');
+
+    // Newspaper RSS: 30분마다 (신문사 서버 부하 고려)
+    await this.addRepeat('collect-newspaper', 'newspaper', '*/30 * * * *');
+    scheduled.push('Newspaper RSS (30분)');
 
     console.log(`[CollectionQueue] 📅 반복 스케줄 등록: ${scheduled.join(', ')}`);
   }

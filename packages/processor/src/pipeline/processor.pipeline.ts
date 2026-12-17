@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { DeduplicationService } from './deduplication';
 import { ClusteringService } from './clustering';
 import { SummarizationService } from './summarization';
+import { CategorizationService } from './categorization';
 import { RawItemRepository } from '@ai-news/collector/repositories/raw-item.repository';
 import { RawItem, Cluster, ProcessingResult } from '../types';
 
@@ -16,12 +17,14 @@ export class ProcessingPipeline {
   private dedupe: DeduplicationService;
   private cluster: ClusteringService;
   private summarize: SummarizationService;
+  private categorization: CategorizationService;
   private repo: RawItemRepository;
 
   constructor() {
     this.dedupe = new DeduplicationService();
     this.cluster = new ClusteringService();
     this.summarize = new SummarizationService();
+    this.categorization = new CategorizationService();
     this.repo = new RawItemRepository();
   }
 
@@ -168,6 +171,7 @@ export class ProcessingPipeline {
           summaryKo: summary.summaryKo,
           summaryEn: summary.summaryEn,
           category: summary.category as Category,
+          section: this.categorization.determineSection(summary.category as Category),
           tags: summary.tags,
           sourceType: this.mapSourceType(primary.sourcePlatform),
           primarySourceUrl: primary.url,
