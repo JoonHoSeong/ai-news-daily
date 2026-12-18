@@ -13,7 +13,8 @@ const prisma = new PrismaClient();
 
 export interface RetentionConfig {
   rawItemDays: number;      // 처리된 RawItem 보존 기간
-  archiveDays: number;      // 기사 게재 기간 (이후 ARCHIVED)
+  archiveDays: number;      // 중립 기사 게재 기간 (이후 ARCHIVED)
+  perspectiveDays: number;  // 진보/보수 관점 기사 게재 기간 (조기 아카이브)
   deleteDays: number;       // ARCHIVED 기사 완전 삭제 기간
   logDays: number;          // 로그 보존 기간
 }
@@ -21,6 +22,7 @@ export interface RetentionConfig {
 export const DEFAULT_RETENTION: RetentionConfig = {
   rawItemDays: 14,
   archiveDays: 90,
+  perspectiveDays: 14,
   deleteDays: 365,
   logDays: 30,
 };
@@ -63,6 +65,18 @@ export class DataRetentionService {
       data: { status: 'ARCHIVED' },
     });
 
+    // 2-5. 진보/보수 관점 기사는 14일 후 조기 아카이브
+    // (중립 기사와 사실이 동일하므로 저장량 1/3 절감 — 용량 최적화)
+    const perspectiveCutoff = new Date(Date.now() - cfg.perspectiveDays * 24 * 60 * 60 * 1000);
+    const perspectivesArchived = await prisma.article.updateMany({
+      where: {
+        status: 'PUBLISHED',
+        perspective: { not: 'NEUTRAL' },
+        publishedAt: { lt: perspectiveCutoff },
+      },
+      data: { status: 'ARCHIVED' },
+    });
+
     // 3. 보존 기간 지난 ARCHIVED 기사 완전 삭제 (관련 데이터 cascade)
     const deleteCutoff = new Date(Date.now() - cfg.deleteDays * 24 * 60 * 60 * 1000);
     const articlesDeleted = await prisma.article.deleteMany({
@@ -85,7 +99,7 @@ export class DataRetentionService {
 
     return {
       rawItemsDeleted: rawItemsDeleted.count,
-      articlesArchived: articlesArchived.count,
+      articlesArchived: articlesArchived.count + perspectivesArchived.count,
       articlesDeleted: articlesDeleted.count,
       logsDeleted,
       durationMs: Date.now() - startTime,
