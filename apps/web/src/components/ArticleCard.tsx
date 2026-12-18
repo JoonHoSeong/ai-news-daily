@@ -31,39 +31,41 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
     ? `@${article.primarySourceAuthor} · ${engagementParts.map((p, i) => (i > 0 ? ' · ' : '')).join('')}`
     : engagementParts.join(' · ');
 
-  // YouTube Variant
+  // YouTube Variant (세로형 카드: 썸네일 상단 16:9)
   if (variant === 'youtube') {
     return (
-      <article className="group relative flex gap-4 p-4 bg-card rounded-xl border border-border transition-shadow hover:shadow-card-hover">
-        <div className="relative w-64 h-36 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
-          {article.ogImageUrl && (
+      <article className="group relative bg-card rounded-xl border border-border overflow-hidden transition-shadow hover:shadow-card-hover">
+        <div className="relative aspect-video bg-muted">
+          {article.ogImageUrl ? (
             <Image
               src={article.ogImageUrl}
               alt=""
               fill
               className="object-cover transition-transform group-hover:scale-105"
-              sizes="256px"
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-3xl text-muted-foreground/40" aria-hidden="true">▶</span>
+            </div>
           )}
           <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
             {article.engagementViews ? formatNumber(article.engagementViews) : '0'} 조회
           </div>
         </div>
-        <div className="flex-1 min-w-0 flex flex-col justify-between">
-          <div>
-            {showCategory && config && (
-              <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full mb-2">
-                {config.label[locale]}
-              </span>
-            )}
-            <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors">
-              <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
-          </div>
-          <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
+        <div className="p-4 space-y-2">
+          {showCategory && config && (
+            <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full">
+              {config.label[locale]}
+            </span>
+          )}
+          <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
+            <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+          </h3>
+          <p className="text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
-            {sourceText && <span>{sourceText}</span>}
+            {sourceText && <span className="truncate">{sourceText}</span>}
           </div>
         </div>
       </article>

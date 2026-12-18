@@ -110,6 +110,14 @@ export class ProcessingPipeline {
   private async processCluster(cluster: Cluster): Promise<string | null> {
     const primary = cluster.items[0];
 
+    // YouTube 원본의 썸네일 추출 (카드 이미지용)
+    const extractThumbnail = (): string | undefined => {
+      if (!primary.rawData || typeof primary.rawData !== 'object') return undefined;
+      const raw = primary.rawData as { thumbnails?: Record<string, { url?: string }> };
+      return raw.thumbnails?.maxres?.url || raw.thumbnails?.high?.url || raw.thumbnails?.medium?.url;
+    };
+    const ogImageUrl = primary.sourcePlatform === 'YOUTUBE' ? extractThumbnail() : undefined;
+
     // STEP 1: 중립 요약 (정치적 쟁점 감지 포함)
     const neutralSummary = await this.summarize.summarizeCluster(cluster);
     if (!neutralSummary) {
@@ -183,6 +191,7 @@ export class ProcessingPipeline {
           engagementComments: engagement.comments,
           status: ArticleStatus.PUBLISHED,
           publishedAt: now,
+          ogImageUrl: ogImageUrl,
           storyId,
           perspective,
           generatedBy: `agent-${perspective.toLowerCase()}-v1.0.0`,

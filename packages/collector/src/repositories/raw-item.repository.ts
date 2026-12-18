@@ -86,6 +86,7 @@ export class RawItemRepository {
     engagementViews: number;
     engagementComments: number;
     language: string;
+    rawData: unknown;
   }>> {
     return prisma.rawItem.findMany({
       where: { status: RawItemStatus.PENDING },
