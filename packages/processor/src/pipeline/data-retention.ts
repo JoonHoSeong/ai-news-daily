@@ -21,9 +21,9 @@ export interface RetentionConfig {
 
 export const DEFAULT_RETENTION: RetentionConfig = {
   rawItemDays: 14,
-  archiveDays: 90,
+  archiveDays: 45,
   perspectiveDays: 14,
-  deleteDays: 365,
+  deleteDays: 180,
   logDays: 30,
 };
 
