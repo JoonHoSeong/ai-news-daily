@@ -110,8 +110,8 @@ export async function getArticlesByCategory(category: Category, locale: 'ko' | '
       // 목록에서는 중립 관점만 (레거시는 default NEUTRAL)
       perspective: 'NEUTRAL',
     },
-    // 목록 화면은 가벼운 조회
-    orderBy: [{ publishedAt: 'desc' }],
+    // 목록 화면은 가벼운 조회 (YOUTUBE는 조회수순, 나머지는 최신순)
+    orderBy: category === 'YOUTUBE' ? [{ engagementViews: 'desc' }] : [{ publishedAt: 'desc' }],
     take: config.maxItems,
   });
 

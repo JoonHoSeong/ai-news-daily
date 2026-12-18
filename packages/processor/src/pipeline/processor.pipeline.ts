@@ -125,6 +125,11 @@ export class ProcessingPipeline {
       return null;
     }
 
+    // YouTube 소스 클러스터는 무조건 YOUTUBE 카테고리로 ("유튜브에서 화제" 탭 일관성)
+    if (primary.sourcePlatform === 'YOUTUBE') {
+      neutralSummary.category = 'YOUTUBE';
+    }
+
     const storyId = randomUUID();
     const now = new Date();
 
