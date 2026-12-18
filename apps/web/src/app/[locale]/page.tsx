@@ -4,8 +4,7 @@
 
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { CategoryTabs } from '@/components/CategoryTabs';
-import { ArticleList } from '@/components/ArticleList';
+import { HomeTabs } from '@/components/HomeTabs';
 import { EmailSubscribe } from '@/components/EmailSubscribe';
 import { getArticlesByCategory } from '@/lib/articles';
 import { Category } from '@ai-news/shared/types';
@@ -55,32 +54,14 @@ export default async function HomePage({ params }: { params: { locale: string } 
         <p className="text-sm text-muted-foreground/70">{t('hero.disclaimer')}</p>
       </section>
 
-      {/* Category Tabs */}
-      <CategoryTabs
+      {/* Category Tabs + Panels */}
+      <HomeTabs
         locale={locale}
         categories={CATEGORIES}
-        defaultCategory="TODAY"
+        articlesByCategory={articlesByCategory}
       />
 
-      {/* Article Lists - Tab Panels */}
-      <div className="space-y-8" role="tabpanel">
-        {CATEGORIES.map((cat, i) => (
-          <section
-            key={cat}
-            id={`panel-${cat.toLowerCase()}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${cat.toLowerCase()}`}
-            hidden={i !== 0}
-            className="space-y-6 animate-in"
-          >
-            <ArticleList
-              articles={articlesByCategory[i]}
-              category={cat}
-              locale={locale}
-              variant={cat === 'YOUTUBE' ? 'youtube' : cat === 'MARKETS' ? 'market' : 'default'}
-            />
-          </section>
-        ))}
+      <div className="space-y-8">
 
         {/* 전체 보기 링크 */}
         <div className="text-center">
