@@ -234,7 +234,7 @@ export const CATEGORY_CONFIGS: Record<Category, CategoryConfig> = {
   },
   OTHER: {
     label: { ko: '그 밖의 AI 뉴스', en: 'Other AI News' },
-    description: { ko: 'X·Threads·유튜브 밖의 뉴스에서 최근 24시간 안에 나온 기사', en: 'Articles from outside X/Threads/YouTube in the past 24h' },
+    description: { ko: '뉴스 RSS에서 최근 24시간 안에 나온 기사', en: 'Articles from news RSS feeds in the past 24h' },
     maxItems: 10,
     sourcePlatforms: ['WEB', 'RSS'],
     updateFrequency: 'daily',
