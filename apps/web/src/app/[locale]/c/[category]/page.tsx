@@ -12,6 +12,8 @@ import { CATEGORY_CONFIGS, Category, getSectionFromCategory, SECTION_CONFIGS } f
 
 const VALID_CATEGORIES = Object.keys(CATEGORY_CONFIGS) as Category[];
 
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: { params: { locale: string; category: string } }): Promise<Metadata> {
   const locale = params.locale as 'ko' | 'en';
   const category = params.category.toUpperCase() as Category;

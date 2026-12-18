@@ -110,11 +110,7 @@ export async function getArticlesByCategory(category: Category, locale: 'ko' | '
       // 목록에서는 중립 관점만 (레거시는 default NEUTRAL)
       perspective: 'NEUTRAL',
     },
-    include: {
-      sources: { orderBy: { sortOrder: 'asc' } },
-      reactions: { orderBy: { sortOrder: 'asc' } },
-      relatedArticles: { orderBy: { sortOrder: 'asc' } },
-    },
+    // 목록 화면은 가벼운 조회
     orderBy: [{ publishedAt: 'desc' }],
     take: config.maxItems,
   });
@@ -250,11 +246,7 @@ export async function getRecentArticles(
   const [articles, total] = await Promise.all([
     prisma.article.findMany({
       where,
-      include: {
-        sources: { orderBy: { sortOrder: 'asc' } },
-        reactions: { orderBy: { sortOrder: 'asc' } },
-        relatedArticles: { orderBy: { sortOrder: 'asc' } },
-      },
+      // 목록 화면은 가벼운 조회 (sources/reactions/relatedArticles 불필요)
       orderBy: [{ publishedAt: 'desc' }],
       skip: (safePage - 1) * safePageSize,
       take: safePageSize,

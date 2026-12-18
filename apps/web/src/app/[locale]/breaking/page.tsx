@@ -8,6 +8,8 @@ import { getTranslations } from 'next-intl/server';
 import { ArticleCard } from '@/components/ArticleCard';
 import { getRecentArticles } from '@/lib/articles';
 
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
   const locale = params.locale as 'ko' | 'en';
   const title = locale === 'ko' ? '실시간 업데이트 — AI 뉴스 데일리' : 'Live Updates — AI News Daily';

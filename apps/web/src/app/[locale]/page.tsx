@@ -10,6 +10,8 @@ import { EmailSubscribe } from '@/components/EmailSubscribe';
 import { getArticlesByCategory } from '@/lib/articles';
 import { Category } from '@ai-news/shared/types';
 
+export const revalidate = 120;
+
 export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
   const t = await getTranslations('home');
   return {
