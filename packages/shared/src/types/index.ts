@@ -209,7 +209,7 @@ export const CATEGORY_CONFIGS: Record<Category, CategoryConfig> = {
   },
   YOUTUBE: {
     label: { ko: '유튜브에서 화제', en: 'Trending on YouTube' },
-    description: { ko: '조회 수와 댓글이 빠르게 붙은 AI 영상', en: 'AI videos gaining rapid views and comments' },
+    description: { ko: '유튜브에서 조회수 급상승 중인 뉴스 영상 (AI·정치·경제 전반)', en: 'News videos trending on YouTube — AI, politics, economy and more' },
     maxItems: 5,
     sourcePlatforms: ['YOUTUBE'],
     updateFrequency: 'daily',
