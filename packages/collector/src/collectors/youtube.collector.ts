@@ -63,8 +63,8 @@ const TARGET_CHANNELS: Array<{ id: string; name: string; locale: 'en' | 'ko' }> 
 ];
 
 // 검색 기반 발견 (유튜브 전체 대상)
-const SEARCH_QUERIES = ['AI news', 'artificial intelligence', '인공지능', '오늘 뉴스'];
-const SEARCH_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6시간
+const SEARCH_QUERIES = ['AI news', 'artificial intelligence', '인공지능', '오늘 뉴스', 'IT 뉴스'];
+const SEARCH_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4시간
 
 // 모듈 레벨 검색 타임스탬프 (프로세스 재시작 전까지 유지)
 let lastSearchAt = 0;
@@ -75,8 +75,8 @@ interface VideoWithVelocity extends YouTubeVideo {
 }
 
 export class YouTubeCollector {
-  private readonly MIN_VIEWS = 10_000;
-  private readonly MAX_AGE_HOURS = 72;
+  private readonly MIN_VIEWS = 5_000;
+  private readonly MAX_AGE_HOURS = 96;
   private repo: RawItemRepository;
 
   constructor() {
@@ -187,7 +187,7 @@ export class YouTubeCollector {
     for (const query of SEARCH_QUERIES) {
       try {
         const searchRes = await fetch(
-          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=${encodeURIComponent(query)}&order=viewCount&publishedAfter=${encodeURIComponent(publishedAfter)}&maxResults=10&key=${apiKey}`
+          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=${encodeURIComponent(query)}&order=viewCount&publishedAfter=${encodeURIComponent(publishedAfter)}&maxResults=20&key=${apiKey}`
         );
 
         if (!searchRes.ok) {
@@ -273,7 +273,7 @@ export class YouTubeCollector {
     try {
       const uploadsPlaylistId = 'UU' + channelId.slice(2);
       const playlistRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=10&publishedAfter=${encodeURIComponent(publishedAfter)}&key=${apiKey}`
+        `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=30&publishedAfter=${encodeURIComponent(publishedAfter)}&key=${apiKey}`
       );
 
       if (!playlistRes.ok) {

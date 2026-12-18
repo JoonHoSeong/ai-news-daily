@@ -53,7 +53,7 @@ async function main() {
   collectionQueue.onCollected((source) => {
     const bucket = Math.floor(Date.now() / 60000); // 분 단위 버킷
     processingQueue
-      .addJob(5, `auto-process-${bucket}`)
+      .addJob(8, `auto-process-${bucket}`)
       .then(() => {
         console.log(`[Daemon] 🔗 ${source} 수집 완료 → 처리 트리거 (버킷 ${bucket})`);
       })

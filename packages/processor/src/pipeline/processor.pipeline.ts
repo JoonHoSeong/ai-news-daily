@@ -34,7 +34,7 @@ export class ProcessingPipeline {
 
     try {
       // 1. 미처리 원본 아이템 조회 (engagement 순)
-      const rawItems = await this.repo.findUnprocessed(200);
+      const rawItems = await this.repo.findUnprocessed(400);
       console.log(`[Processor] Found ${rawItems.length} unprocessed items`);
 
       if (rawItems.length === 0) {
