@@ -147,3 +147,5 @@ visual-tests/
 !prisma/schema.prisma
 !prisma/migrations/*
 !docs/
+.neon
+.env*

@@ -19,8 +19,8 @@ export const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().url(),
 
-  // Redis
-  REDIS_URL: z.string().url(),
+  // Redis (워커 전용 — 웹앱은 미사용, 프로덕션에서는 Upstash 등 주입)
+  REDIS_URL: emptyToUndefined,
 
   // LLM (OpenAI 호환 API - OpenAI, LiteLLM Gateway, Ollama 등)
   OPENAI_API_KEY: z.string().min(1),
