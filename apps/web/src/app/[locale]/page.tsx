@@ -80,6 +80,19 @@ export default async function HomePage({ params }: { params: { locale: string } 
           </section>
         ))}
 
+        {/* 전체 보기 링크 */}
+        <div className="text-center">
+          <a
+            href={`/${locale}/breaking`}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg border border-primary/30 bg-primary/5 text-primary font-medium hover:bg-primary/10 transition-colors"
+          >
+            {locale === 'ko' ? '⚡ 실시간 업데이트 전체 보기' : '⚡ View all live updates'}
+          </a>
+          <p className="text-xs text-muted-foreground mt-2">
+            {locale === 'ko' ? '수집된 모든 뉴스를 최신 순서로 확인' : 'Browse all collected news, newest first'}
+          </p>
+        </div>
+
         {/* Disclaimer */}
         <p className="text-sm text-muted-foreground text-center border-t pt-6">
           * {t('disclaimer')}

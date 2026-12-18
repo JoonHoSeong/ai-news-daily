@@ -228,6 +228,64 @@ export async function getAllCategories(): Promise<Category[]> {
   return Object.keys(CATEGORY_CONFIGS) as Category[];
 }
 
+/**
+ * 전체 기사 조회 (실시간 업데이트 페이지용, 페이지네이션)
+ * - 목록에는 중립(NEUTRAL) 기사만 표시
+ * - 최신순 정렬
+ */
+export async function getRecentArticles(
+  locale: 'ko' | 'en',
+  page: number = 1,
+  pageSize: number = 50
+): Promise<{ articles: ArticleSummary[]; total: number; page: number; totalPages: number }> {
+  const safePage = Math.max(1, page);
+  const safePageSize = Math.min(100, Math.max(10, pageSize));
+
+  const [articles, total] = await Promise.all([
+    prisma.article.findMany({
+      where: {
+        status: 'PUBLISHED',
+        perspective: 'NEUTRAL',
+      },
+      include: {
+        sources: { orderBy: { sortOrder: 'asc' } },
+        reactions: { orderBy: { sortOrder: 'asc' } },
+        relatedArticles: { orderBy: { sortOrder: 'asc' } },
+      },
+      orderBy: [{ publishedAt: 'desc' }],
+      skip: (safePage - 1) * safePageSize,
+      take: safePageSize,
+    }),
+    prisma.article.count({
+      where: {
+        status: 'PUBLISHED',
+        perspective: 'NEUTRAL',
+      },
+    }),
+  ]);
+
+  // 각 스토리의 관점 수 (배지 표시용)
+  const storyIds = articles.map(a => a.storyId).filter(Boolean) as string[];
+  const counts = storyIds.length > 0
+    ? await prisma.article.groupBy({
+        by: ['storyId'],
+        where: { storyId: { in: storyIds } },
+        _count: { _all: true },
+      })
+    : [];
+  const countMap = new Map(counts.map(c => [c.storyId, c._count._all]));
+
+  return {
+    articles: articles.map(a => ({
+      ...mapArticle(a),
+      perspectiveCount: a.storyId ? countMap.get(a.storyId) : undefined,
+    })),
+    total,
+    page: safePage,
+    totalPages: Math.max(1, Math.ceil(total / safePageSize)),
+  };
+}
+
 export function getCategoryConfig(category: Category) {
   return CATEGORY_CONFIGS[category];
 }
