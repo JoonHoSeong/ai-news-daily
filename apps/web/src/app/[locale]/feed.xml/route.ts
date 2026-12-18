@@ -32,8 +32,8 @@ export async function GET(
       : 'AI News Daily — On the timeline, before it\'s news';
 
     const description = locale === 'ko'
-      ? 'AI를 쓰는 사람이 알아야 할 소식을 X·Threads·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다. 요약과 발행은 자동화 에이전트가 맡습니다.'
-      : 'Daily AI news curated from X, Threads, and YouTube. Summarized and published by an automated agent.';
+      ? 'AI를 쓰는 사람이 알아야 할 소식을 Hacker News·arXiv·GitHub·주요 언론·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다. 요약과 발행은 자동화 에이전트가 맡습니다.'
+      : 'Daily AI news curated from Hacker News, arXiv, GitHub, major publications, and YouTube. Summarized and published by an automated agent.';
 
     const lastBuildDate = new Date().toUTCString();
 

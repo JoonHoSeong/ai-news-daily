@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     default: 'AI 뉴스 데일리 — 뉴스가 되기 전에, 타임라인에서 먼저',
     template: '%s | AI 뉴스 데일리',
   },
-  description: 'AI를 쓰는 사람이 알아야 할 소식을 X·Threads·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다.',
+  description: 'AI를 쓰는 사람이 알아야 할 소식을 Hacker News·arXiv·GitHub·주요 언론·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다.',
   openGraph: {
     type: 'website',
     locale: 'ko_KR',

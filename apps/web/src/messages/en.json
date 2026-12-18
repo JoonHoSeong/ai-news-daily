@@ -1,14 +1,14 @@
 {
   "layout": {
     "title": "AI News Daily",
-    "description": "On the timeline, before it's news"
+    "description": "Daily AI news curated from Hacker News, arXiv, GitHub, major publications, and YouTube. Summarized and published by an automated agent."
   },
   "home": {
     "title": "AI News Daily — On the timeline, before it's news",
-    "description": "Daily AI news curated from X, Threads, and YouTube. Summarized and published by an automated agent.",
+    "description": "Daily AI news curated from Hacker News, arXiv, GitHub, major publications, and YouTube. Summarized and published by an automated agent.",
     "hero": {
       "title": "On the timeline, before it's news",
-      "subtitle": "Daily AI news curated from X, Threads, and YouTube. Summarized and published by an automated agent every morning at 7 AM KST.",
+      "subtitle": "Daily AI news curated from Hacker News, arXiv, GitHub, major publications, and YouTube. Collected around the clock, summarized and delivered by an automated agent.",
       "disclaimer": "* Summaries and publishing on this page are done by an automated agent. Verify facts at each story's original links."
     },
     "disclaimer": "* Summaries and publishing on this page are done by an automated agent. Verify facts at each story's original links."
