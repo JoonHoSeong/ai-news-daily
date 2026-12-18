@@ -236,17 +236,20 @@ export async function getAllCategories(): Promise<Category[]> {
 export async function getRecentArticles(
   locale: 'ko' | 'en',
   page: number = 1,
-  pageSize: number = 50
+  pageSize: number = 50,
+  category?: Category
 ): Promise<{ articles: ArticleSummary[]; total: number; page: number; totalPages: number }> {
   const safePage = Math.max(1, page);
   const safePageSize = Math.min(100, Math.max(10, pageSize));
+  const where = {
+    status: 'PUBLISHED' as const,
+    perspective: 'NEUTRAL' as const,
+    ...(category ? { category } : {}),
+  };
 
   const [articles, total] = await Promise.all([
     prisma.article.findMany({
-      where: {
-        status: 'PUBLISHED',
-        perspective: 'NEUTRAL',
-      },
+      where,
       include: {
         sources: { orderBy: { sortOrder: 'asc' } },
         reactions: { orderBy: { sortOrder: 'asc' } },
@@ -257,10 +260,7 @@ export async function getRecentArticles(
       take: safePageSize,
     }),
     prisma.article.count({
-      where: {
-        status: 'PUBLISHED',
-        perspective: 'NEUTRAL',
-      },
+      where,
     }),
   ]);
 

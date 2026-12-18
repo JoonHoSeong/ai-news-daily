@@ -15,8 +15,12 @@ interface HeaderProps {
 
 const navLinks = [
   { href: '/', label: { ko: '홈', en: 'Home' } },
-  { href: '/breaking', label: { ko: '실시간', en: 'Breaking' } },
-  { href: '/insights', label: { ko: '인사이트', en: 'Insights' } },
+  { href: '/breaking', label: { ko: '실시간', en: 'Live' } },
+  { href: '/c/AI_ML', label: { ko: 'AI/ML', en: 'AI/ML' } },
+  { href: '/c/POLICY', label: { ko: '정책', en: 'Policy' } },
+  { href: '/c/BUSINESS', label: { ko: '비즈니스', en: 'Business' } },
+  { href: '/c/INSIGHTS', label: { ko: '인사이트', en: 'Insights' } },
+  { href: '/subscribe', label: { ko: '구독', en: 'Subscribe' } },
 ];
 
 const distributionLinks = [
