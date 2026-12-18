@@ -71,6 +71,40 @@ async function main() {
   await collectionQueue.addJob('arxiv');
 
   // ==========================================================================
+  // 4-5. 데이터 보존 정책 (매일 새벽 4시 실행)
+  // - 처리된 RawItem 14일 뒤 삭제
+  // - 기사 90일 게재 후 ARCHIVED (웹에서 자동 내려감), 365일 후 완전 삭제
+  // - 로그 30일 뒤 삭제
+  // ==========================================================================
+  const { DataRetentionService } = await import('../packages/processor/src/pipeline/data-retention');
+  const retention = new DataRetentionService();
+
+  async function runRetention() {
+    try {
+      const result = await retention.runCleanup();
+      const stats = await retention.getStats();
+      console.log(
+        `[Retention] 🧹 정리 완료: RawItem -${result.rawItemsDeleted} | 기사 ARCHIVED ${result.articlesArchived} | 기사 삭제 ${result.articlesDeleted} | 로그 -${result.logsDeleted} (${Math.round(result.durationMs / 1000)}s)`
+      );
+      console.log(
+        `[Retention] 📊 현황: PUBLISHED ${stats.published} | ARCHIVED ${stats.archived} | RawItem ${stats.rawItems}`
+      );
+    } catch (e) {
+      console.error('[Retention] 정리 실패:', e);
+    }
+  }
+
+  // 데몬 시작 1분 후 1회 + 이후 매일 새벽 4시
+  setTimeout(runRetention, 60 * 1000);
+  setInterval(() => {
+    const now = new Date();
+    if (now.getHours() === 4 && now.getMinutes() === 0) {
+      runRetention();
+    }
+  }, 60 * 1000);
+  console.log('📅 데이터 보존 정책 등록: 매일 04:00 (RawItem 14일/기사 90일 게재/365일 삭제/로그 30일)');
+
+  // ==========================================================================
   // 5. 상태 출력 타이머 (5분마다)
   // ==========================================================================
   const statusTimer = setInterval(async () => {
