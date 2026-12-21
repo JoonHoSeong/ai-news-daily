@@ -15,6 +15,14 @@ import { RawItem, Cluster, ProcessingResult } from '../types';
 
 const prisma = new PrismaClient();
 
+// Serialize DB sequence/slug allocation so parallel cluster workers never collide.
+let slugLock: Promise<unknown> = Promise.resolve();
+function withSlugLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = slugLock.then(fn, fn);
+  slugLock = next.catch(() => {});
+  return next;
+}
+
 function newsTopic(item: RawItem) {
   const data = item.rawData as { topic?: string } | null;
   return item.sourcePlatform === 'RSS' ? topics.find(t => t.id === data?.topic) : undefined;
@@ -100,17 +108,28 @@ export class ProcessingPipeline {
       clusters.sort((a, b) => Number(b.items.some(item => priority.includes(item))) -
         Number(a.items.some(item => priority.includes(item))));
 
-      for (const cluster of clusters.slice(0, maxArticles)) {
-        try {
-          const articleId = await this.processCluster(cluster);
-          if (articleId) {
-            articleIds.push(articleId);
-            processedIds.push(...cluster.items.map(i => i.id));
+      const targetClusters = clusters.slice(0, maxArticles);
+      const concurrency = 2;
+      let cursor = 0;
+
+      const runWorker = async () => {
+        while (true) {
+          const idx = cursor++;
+          if (idx >= targetClusters.length) break;
+          const cluster = targetClusters[idx];
+          try {
+            const articleId = await this.processCluster(cluster);
+            if (articleId) {
+              articleIds.push(articleId);
+              processedIds.push(...cluster.items.map(i => i.id));
+            }
+          } catch (e) {
+            console.error('[Processor] Cluster processing failed:', e);
           }
-        } catch (e) {
-          console.error('[Processor] Cluster processing failed:', e);
         }
-      }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(concurrency, targetClusters.length) }, () => runWorker()));
 
       // 6. 처리된 아이템 표시
       await this.repo.markProcessed(processedIds);
@@ -153,38 +172,45 @@ export class ProcessingPipeline {
     };
     const ogImageUrl = primary.sourcePlatform === 'YOUTUBE' ? extractThumbnail() : undefined;
 
-    // STEP 1: 중립 요약 (정치적 쟁점 감지 포함)
-    const neutralSummary = await this.summarize.summarizeCluster(cluster);
-    if (!neutralSummary) {
-      console.log('[Processor] Summarization returned null, skipping cluster');
-      return null;
+    // STEP 1: 1회 LLM 호출로 3개 관점(사실만/진보/보수) + 한/영 동시 생성 우선 시도
+    let perspectiveSummaries = await this.summarize.summarizeClusterAllPerspectives(cluster);
+    let neutralSummary = perspectiveSummaries?.[0]?.summary ?? null;
+
+    if (perspectiveSummaries && neutralSummary) {
+      console.log(`[Processor] ⚡ 1-shot 3관점 생성 완료 (${perspectiveSummaries.length}개)`);
+    } else {
+      // 폴백: 기존 개별 호출 (중립 → 진보/보수 병렬)
+      neutralSummary = await this.summarize.summarizeCluster(cluster);
+      if (!neutralSummary) {
+        console.log('[Processor] Summarization returned null, skipping cluster');
+        return null;
+      }
+
+      perspectiveSummaries = [{ perspective: 'NEUTRAL', summary: neutralSummary }];
+
+      if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
+        console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
+      } else {
+        console.log('[Processor] 🎭 분야별 3인 기자 병렬 생성 (사실만/진보/보수)');
+      }
+
+      const [progressive, conservative] = await Promise.all([
+        this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
+        this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
+      ]);
+
+      if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
+      if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
     }
 
     // YouTube 소스 클러스터는 무조건 YOUTUBE 카테고리로 ("유튜브에서 화제" 탭 일관성)
     if (primary.sourcePlatform === 'YOUTUBE') {
       neutralSummary.category = 'YOUTUBE';
+      for (const item of perspectiveSummaries) item.summary.category = 'YOUTUBE';
     }
 
     const storyId = randomUUID();
     const now = new Date();
-
-    const perspectiveSummaries: Array<{ perspective: Perspective; summary: typeof neutralSummary }> = [
-      { perspective: 'NEUTRAL', summary: neutralSummary },
-    ];
-
-    if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
-      console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
-    } else {
-      console.log('[Processor] 🎭 분야별 3인 기자 병렬 생성 (사실만/진보/보수)');
-    }
-
-    const [progressive, conservative] = await Promise.all([
-      this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
-      this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
-    ]);
-
-    if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
-    if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
 
     // Engagement 집계 (모든 관점이 동일 소스 공유)
     const engagement = cluster.items.reduce(
@@ -204,55 +230,58 @@ export class ProcessingPipeline {
     const category = topic ? (primary.rawData as { category: Category }).category : neutralSummary.category;
     const sectionTags = newsTags(topic?.id, neutralSummary.titleKo, category);
     for (const { perspective, summary } of perspectiveSummaries) {
-      const sequence = await this.getNextSequence(now);
       const dateStr = now.toISOString().split('T')[0];
-      const slug = `${dateStr}/${sequence}`;
 
-      const article = await prisma.article.create({
-        data: {
-          slug,
-          date: now,
-          sequence,
-          titleKo: summary.titleKo,
-          titleEn: summary.titleEn,
-          summaryKo: summary.summaryKo,
-          summaryEn: summary.summaryEn,
-          category,
-          section: this.categorization.determineSection(category),
-          tags: [...summary.tags.filter(tag => !tag.startsWith('분야/')), ...sectionTags],
-          sourceType: this.mapSourceType(primary.sourcePlatform),
-          primarySourceUrl: primary.url,
-          primarySourcePlatform: this.mapSourceType(primary.sourcePlatform),
-          primarySourceAuthor: primary.authorName || undefined,
-          engagementLikes: engagement.likes,
-          engagementRetweets: engagement.retweets,
-          engagementViews: engagement.views,
-          engagementComments: engagement.comments,
-          status: ArticleStatus.PUBLISHED,
-          publishedAt: now,
-          ogImageUrl: ogImageUrl,
-          storyId,
-          perspective,
-          generatedBy: `agent-${perspective.toLowerCase()}-v1.0.0`,
-          promptVersion: 'rights-reviewed-v1',
-          factCheckRequired: true,
-          humanReviewed: false,
-          sources: {
-            create: cluster.items.map((item, index) => ({
-              url: item.url,
-              platform: this.mapSourceType(item.sourcePlatform),
-              author: item.authorName || undefined,
-              title: item.title || undefined,
-              publishedAt: item.publishedAt,
-              engagementLikes: item.engagement?.likes || 0,
-              engagementRetweets: item.engagement?.retweets || 0,
-              engagementReplies: item.engagement?.comments || 0,
-              engagementViews: item.engagement?.views || 0,
-              language: item.language || 'en',
-              sortOrder: index,
-            })),
+      const { article, slug } = await withSlugLock(async () => {
+        const sequence = await this.getNextSequence(now);
+        const nextSlug = `${dateStr}/${sequence}`;
+        const created = await prisma.article.create({
+          data: {
+            slug: nextSlug,
+            date: now,
+            sequence,
+            titleKo: summary.titleKo,
+            titleEn: summary.titleEn,
+            summaryKo: summary.summaryKo,
+            summaryEn: summary.summaryEn,
+            category,
+            section: this.categorization.determineSection(category),
+            tags: [...summary.tags.filter(tag => !tag.startsWith('분야/')), ...sectionTags],
+            sourceType: this.mapSourceType(primary.sourcePlatform),
+            primarySourceUrl: primary.url,
+            primarySourcePlatform: this.mapSourceType(primary.sourcePlatform),
+            primarySourceAuthor: primary.authorName || undefined,
+            engagementLikes: engagement.likes,
+            engagementRetweets: engagement.retweets,
+            engagementViews: engagement.views,
+            engagementComments: engagement.comments,
+            status: ArticleStatus.PUBLISHED,
+            publishedAt: now,
+            ogImageUrl: ogImageUrl,
+            storyId,
+            perspective,
+            generatedBy: `agent-${perspective.toLowerCase()}-v1.0.0`,
+            promptVersion: 'rights-reviewed-v1',
+            factCheckRequired: true,
+            humanReviewed: false,
+            sources: {
+              create: cluster.items.map((item, index) => ({
+                url: item.url,
+                platform: this.mapSourceType(item.sourcePlatform),
+                author: item.authorName || undefined,
+                title: item.title || undefined,
+                publishedAt: item.publishedAt,
+                engagementLikes: item.engagement?.likes || 0,
+                engagementRetweets: item.engagement?.retweets || 0,
+                engagementReplies: item.engagement?.comments || 0,
+                engagementViews: item.engagement?.views || 0,
+                language: item.language || 'en',
+                sortOrder: index,
+              })),
+            },
           },
-        },
+        });
+        return { article: created, slug: nextSlug };
       });
 
       if (!firstArticleId) firstArticleId = article.id;

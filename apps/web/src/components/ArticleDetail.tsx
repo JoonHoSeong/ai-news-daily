@@ -64,6 +64,9 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
 
   // 렌더링에서는 항상 activeArticle 사용 (하위 JSX는 article 참조 유지)
   const article = activeArticle;
+  const displayTitle = locale === 'en' ? (article.titleEn || article.titleKo) : article.titleKo;
+  const secondaryTitle = locale === 'en' ? (article.titleEn ? article.titleKo : undefined) : article.titleEn;
+  const displaySummary = locale === 'en' ? (article.summaryEn || article.summaryKo) : article.summaryKo;
 
   // 공유 URL: SSR에서는 window가 없으므로 클라이언트 마운트 후 계산
   const [shareUrl, setShareUrl] = useState('');
@@ -177,10 +180,10 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
       {/* Title */}
       <header className="space-y-4">
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-          {article.titleKo}
+          {displayTitle}
         </h1>
-        {article.titleEn && (
-          <p className="text-lg text-muted-foreground/80">{article.titleEn}</p>
+        {secondaryTitle && (
+          <p className="text-lg text-muted-foreground/80">{secondaryTitle}</p>
         )}
 
         {/* Meta */}
@@ -204,7 +207,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
         <div className="relative aspect-video rounded-xl overflow-hidden bg-muted">
           <Image
             src={article.ogImageUrl}
-            alt={article.titleKo}
+            alt={displayTitle}
             fill
             className="object-cover"
             priority
@@ -214,7 +217,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
       )}
 
       {/* Summary/Content */}
-      <div className="prose prose-lg prose-primary dark:prose-invert max-w-none space-y-4 leading-relaxed" dangerouslySetInnerHTML={{ __html: formatArticleSummary(article.summaryKo) }} />
+      <div className="prose prose-lg prose-primary dark:prose-invert max-w-none space-y-4 leading-relaxed" dangerouslySetInnerHTML={{ __html: formatArticleSummary(displaySummary) }} />
 
       {/* Sources */}
       {article.sources && article.sources.length > 0 && (
@@ -304,9 +307,11 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
                 className="flex-shrink-0 w-64 bg-card rounded-xl border border-border p-4 hover:shadow-card-hover transition-shadow"
               >
                 <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors mb-2">
-                  {other.titleKo}
+                  {locale === 'en' ? (other.titleEn || other.titleKo) : other.titleKo}
                 </h3>
-                <p className="text-sm text-muted-foreground line-clamp-2">{other.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
+                <p className="text-sm text-muted-foreground line-clamp-2">
+                  {(locale === 'en' ? (other.summaryEn || other.summaryKo) : other.summaryKo)?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}
+                </p>
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <time dateTime={other.publishedAt.toISOString()}>{formatTimeAgo(other.publishedAt, locale)}</time>
                 </div>
@@ -354,7 +359,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
           <span>{t.copyLink}</span>
         </button>
         <a
-          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.titleKo)}&url=${encodeURIComponent(shareUrl)}`}
+          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(displayTitle)}&url=${encodeURIComponent(shareUrl)}`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted/80 transition-colors"

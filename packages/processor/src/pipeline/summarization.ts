@@ -69,6 +69,108 @@ export class SummarizationService {
   }
 
   /**
+   * 1회 LLM 호출로 3개 관점(중립/진보/보수) + 한/영 동시 생성
+   * 실패 시 null을 반환해 호출부에서 기존 개별 호출로 폴백
+   */
+  async summarizeClusterAllPerspectives(
+    cluster: Cluster
+  ): Promise<Array<{ perspective: Perspective; summary: SummaryResult }> | null> {
+    if (!maySummarize(cluster.items)) return null;
+    const sourcesText = this.buildSourcesText(cluster);
+
+    const systemPrompt = `당신은 정치, 경제, 사회, 국제, 문화, 스포츠, 과학기술을 다루는 한/영 종합 뉴스 편집장입니다.
+제공된 소스 자료만을 사용해 같은 사건을 3개 관점(neutral: 사실만, progressive: 형평성·노동·공공성·시민권 강조, conservative: 자유·재정 부담·안정성·안보 강조)으로 한 번에 작성하세요.
+
+규칙:
+1. 제공된 사실만 사용. 조작·과장 금지. 불확실한 내용은 헤지 표현 사용.
+2. 각 titleKo는 60자 이내, 클릭베이트 금지.
+3. 각 summaryKo·summaryEn은 반드시 2~3개의 짧은 문단(<p>...</p>)으로 나누고, 각 문단은 1~2문장으로 간결하게 작성하며 핵심 수치·키워드는 <strong>으로 강조하세요.
+4. 본문에 [0], [1] 같은 출처 번호를 절대 넣지 마세요.
+5. Ko 필드는 순수 한국어만, En 필드는 자연스러운 영어만 사용.
+6. 마크다운 코드펜스 없이 유효한 JSON만 반환.
+
+출력 JSON 형식:
+{
+  "category": "TODAY",
+  "tags": ["태그1", "태그2", "태그3"],
+  "politicalAngle": false,
+  "controversyPoints": [],
+  "neutral": { "titleKo": "...", "titleEn": "...", "summaryKo": "<p>...</p><p>...</p>", "summaryEn": "<p>...</p><p>...</p>" },
+  "progressive": { "titleKo": "...", "titleEn": "...", "summaryKo": "<p>...</p><p>...</p>", "summaryEn": "<p>...</p><p>...</p>" },
+  "conservative": { "titleKo": "...", "titleEn": "...", "summaryKo": "<p>...</p><p>...</p>", "summaryEn": "<p>...</p><p>...</p>" }
+}`;
+
+    const userPrompt = this.buildUserPrompt(sourcesText, cluster.topic, cluster.keywords);
+
+    try {
+      const completion = await this.client.chat.completions.create({
+        model: this.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.35,
+        max_tokens: 4500,
+        response_format: { type: 'json_object' },
+      });
+
+      const content = completion.choices[0]?.message?.content;
+      if (!content) return null;
+
+      const parsed = this.extractJson(content);
+      if (!parsed || typeof parsed !== 'object') return null;
+
+      const root = parsed as Record<string, unknown>;
+      const validCategories = ['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHER', 'BREAKING', 'INSIGHTS', 'AI_ML', 'SEMICONDUCTOR', 'ROBOTICS', 'STARTUP', 'BIGTECH', 'SECURITY', 'BIO_HEALTH', 'FINTECH', 'GAMING', 'POLICY', 'SPACE', 'ENERGY', 'QUANTUM', 'DEVELOPER', 'GENERAL_TECH', 'SCIENCE', 'BUSINESS', 'GENERAL'];
+      const category = (validCategories.includes(String(root.category)) ? String(root.category) : 'TODAY') as SummaryResult['category'];
+      const tags = Array.isArray(root.tags) ? root.tags.slice(0, 5).map(t => this.stripTags(String(t))) : [];
+      const politicalAngle = root.politicalAngle === true;
+      const controversyPoints = Array.isArray(root.controversyPoints)
+        ? root.controversyPoints.filter((cp): cp is string => typeof cp === 'string').slice(0, 4).map(cp => this.stripTags(cp))
+        : [];
+
+      const mapPerspective = (key: 'neutral' | 'progressive' | 'conservative'): SummaryResult | null => {
+        const raw = root[key];
+        if (!raw || typeof raw !== 'object') return null;
+        const p = raw as Record<string, unknown>;
+        if (typeof p.titleKo !== 'string' || typeof p.summaryKo !== 'string') return null;
+        return {
+          titleKo: this.stripTags(p.titleKo.slice(0, 100)),
+          titleEn: typeof p.titleEn === 'string' && p.titleEn.trim() ? this.stripTags(p.titleEn.slice(0, 140)) : undefined,
+          summaryKo: this.sanitizeSummary(p.summaryKo),
+          summaryEn: typeof p.summaryEn === 'string' && p.summaryEn.trim() ? this.sanitizeSummary(p.summaryEn) : undefined,
+          category,
+          tags,
+          keyFacts: [],
+          politicalAngle,
+          controversyPoints,
+        };
+      };
+
+      let neutral = mapPerspective('neutral');
+      if (!neutral) return null;
+
+      if (this.hasLanguageContamination(neutral.summaryKo)) {
+        console.log('[Summarization:all] Language contamination detected in neutral, retrying...');
+        const fixed = await this.retryWithLanguageFix(systemPrompt, userPrompt, neutral);
+        if (fixed) neutral = fixed;
+      }
+
+      const results: Array<{ perspective: Perspective; summary: SummaryResult }> = [
+        { perspective: 'NEUTRAL', summary: neutral },
+      ];
+      const progressive = mapPerspective('progressive');
+      const conservative = mapPerspective('conservative');
+      if (progressive) results.push({ perspective: 'PROGRESSIVE', summary: progressive });
+      if (conservative) results.push({ perspective: 'CONSERVATIVE', summary: conservative });
+      return results;
+    } catch (error) {
+      console.warn('[Summarization:all] 1-shot failed, falling back:', error instanceof Error ? error.message : error);
+      return null;
+    }
+  }
+
+  /**
    * 언어 오염 감지: 한자(중국어) / 가나(일본어) 문자 포함 여부
    * 한국어 뉴스에서 한자는 쓰이지 않으므로 엄격하게 체크
    */

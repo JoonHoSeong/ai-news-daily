@@ -22,6 +22,10 @@ interface ArticleCardProps {
 export function ArticleCard({ article, variant = 'default', showCategory = true, locale }: ArticleCardProps) {
   const config = article.category ? CATEGORY_CONFIGS[article.category] : null;
   const timeAgo = formatTimeAgo(article.publishedAt, locale);
+  const displayTitle = locale === 'en' ? (article.titleEn || article.titleKo) : article.titleKo;
+  const displaySummary = (locale === 'en' ? (article.summaryEn || article.summaryKo) : article.summaryKo)
+    ?.replace(/<[^>]+>/g, '')
+    .replace(/\s*\[\d+\]/g, '');
 
   const engagementParts = [];
   if (article.engagementLikes) engagementParts.push(<><Heart className="h-3.5 w-3.5" aria-hidden="true" /> {formatNumber(article.engagementLikes)}</>);
@@ -61,9 +65,9 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
             </span>
           )}
           <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
-            <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+            <a href={`/${locale}/d/${article.slug}`}>{displayTitle}</a>
           </h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
+          <p className="text-sm text-muted-foreground line-clamp-2">{displaySummary}</p>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
             {sourceText && <span className="truncate">{sourceText}</span>}
@@ -85,9 +89,9 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
               </span>
             )}
             <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
-              <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+              <a href={`/${locale}/d/${article.slug}`}>{displayTitle}</a>
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
+            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{displaySummary}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {article.tags.filter(tag => !tag.startsWith('분야/')).slice(0, 3).map(tag => (
                 <span key={tag} className="px-2 py-0.5 bg-muted rounded">{tag}</span>
@@ -121,9 +125,9 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
         </span>
       )}
       <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors mb-2">
-        <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
+        <a href={`/${locale}/d/${article.slug}`}>{displayTitle}</a>
       </h3>
-      <p className="text-muted-foreground line-clamp-3 mb-3">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
+      <p className="text-muted-foreground line-clamp-3 mb-3">{displaySummary}</p>
 
       {article.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-3">
