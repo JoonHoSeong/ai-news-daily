@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { indexRow } from '../../packages/collector/src/collectors/newspaper-rss.collector';
 import { buildIndexBlocks, SlackDistributor } from '../../packages/distributor/src/channels/slack.distributor';
 
-import { maySummarize, publisherSummary } from '../../packages/shared/src/publication';
+import { isApprovedUrl, maySummarize, publisherSummary } from '../../packages/shared/src/publication';
 import { articleLink } from '../../packages/shared/src/public-site';
 
 test('news links do not republish unlicensed text or reach the LLM', () => {
@@ -17,6 +17,13 @@ test('news links do not republish unlicensed text or reach the LLM', () => {
   assert.equal(row?.authorName, '매체');
   assert.equal(indexRow({ ...item, link: 'javascript:alert(1)' }, 'us'), null);
   assert.equal(maySummarize([{ url }]), false);
+  assert.equal(maySummarize([{ url: 'https://www.chosun.com/politics/1' }]), false);
+  assert.equal(isApprovedUrl('https://arxiv.org/abs/2612.12345v1'), true);
+  assert.equal(isApprovedUrl('http://arxiv.org/abs/2612.12345v1'), true);
+  assert.equal(isApprovedUrl('https://github.com/openai/math'), true);
+  assert.equal(isApprovedUrl('https://www.korea.kr/news/policyNewsView.do?newsId=1'), true);
+  assert.equal(maySummarize([{ url: 'https://arxiv.org/abs/2612.12345v1' }, { url: 'https://github.com/openai/math' }]), true);
+  assert.equal(maySummarize([{ url: 'https://arxiv.org/abs/2612.12345v1' }, { url: 'https://www.chosun.com/1' }]), false);
   assert.equal(publisherSummary(url, 'not licensed'), undefined);
   assert.equal(articleLink('2026-12-21/166'), 'https://news.slothprogrammer.cloud/ko/d/2026-12-21/166');
 });

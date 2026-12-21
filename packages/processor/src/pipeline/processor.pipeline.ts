@@ -1,4 +1,4 @@
-import { approvedSources } from '../../../shared/src/publication';
+import { approvedUrlFilter } from '../../../shared/src/publication';
 import { topics, newsTags } from '../../../shared/src/news';
 // =============================================================================
 // AI News Daily - Processing Pipeline (실제 DB 연동 완성판)
@@ -40,10 +40,11 @@ export class ProcessingPipeline {
     const maxArticles = options.maxArticles || 10;
 
     try {
-      const rawItems = approvedSources.length ? await prisma.rawItem.findMany({
-        where: { status: 'PENDING', url: { in: approvedSources } },
-        orderBy: { publishedAt: 'desc' }, take: 400,
-      }) : [];
+      const rawItems = await prisma.rawItem.findMany({
+        where: { status: 'PENDING', ...approvedUrlFilter('url') },
+        orderBy: { publishedAt: 'desc' },
+        take: 400,
+      });
       console.log(`[Processor] Found ${rawItems.length} unprocessed items`);
 
       if (rawItems.length === 0) {

@@ -18,6 +18,7 @@ interface HeaderProps {
 const navLinks = [
   { href: '/', label: { ko: '홈', en: 'Home' } },
   { href: '/breaking', label: { ko: '실시간', en: 'Live' } },
+  { href: '/?tab=ai', label: { ko: 'AI 기자', en: 'AI Reporter' } },
   { href: '/subscribe', label: { ko: '구독', en: 'Subscribe' } },
 ];
 
@@ -157,14 +158,20 @@ function Sections({ locale }: HeaderProps) {
   const params = useSearchParams();
   const home = '/' + locale;
   const active = usePathname() === home;
+  const isAiTab = params.get('tab') === 'ai';
   const desk = active && desks.find(d => d.id === params.get('desk'));
+  const tabSuffix = isAiTab ? 'tab=ai' : '';
+  const buildHref = (deskId?: string, topicId?: string) => {
+    const query = [deskId ? 'desk=' + deskId : '', topicId ? 'topic=' + topicId : '', tabSuffix].filter(Boolean).join('&');
+    return query ? home + '?' + query : home;
+  };
   return (
     <nav className="mx-auto max-w-7xl px-4" aria-label={locale === 'ko' ? '분야별 뉴스' : 'Sections'}>
       <div className="flex flex-wrap gap-x-5 text-sm font-bold md:text-base">
-        <Link className="border-b-2 border-transparent py-2 aria-[current=page]:border-primary" href={home}
+        <Link className="border-b-2 border-transparent py-2 aria-[current=page]:border-primary" href={buildHref()}
           aria-current={active && !desk ? 'page' : undefined}>{locale === 'ko' ? '최신' : 'Latest'}</Link>
         {desks.map(d => (
-          <Link key={d.id} href={home + '?desk=' + d.id} prefetch={false}
+          <Link key={d.id} href={buildHref(d.id)} prefetch={false}
             aria-current={desk === d ? 'page' : undefined}
             className="border-b-2 border-transparent py-2 hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary">
             {d[locale]}
@@ -174,7 +181,7 @@ function Sections({ locale }: HeaderProps) {
       {desk && <div className="flex flex-wrap gap-x-5 border-t py-2 text-sm">
         {[{ id: '', ko: '전체', en: 'All' }, ...desk.topics].map(t => (
           <Link key={t.id} prefetch={false}
-            href={home + '?desk=' + desk.id + (t.id ? '&topic=' + t.id : '')}
+            href={buildHref(desk.id, t.id || undefined)}
             aria-current={(params.get('topic') || '') === t.id ? 'page' : undefined}
             className="py-1 text-muted-foreground hover:text-primary aria-[current=page]:font-bold aria-[current=page]:text-primary">
             {t[locale]}
