@@ -6,7 +6,6 @@ import { prisma } from '@/lib/db';
 // Google News 사이트맵은 최근 48시간(2일) 이내 기사만收录 대상입니다.
 // 참조: https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap
 export const revalidate = 600;
-export const dynamic = 'force-dynamic';
 
 const PUBLICATION_NAME = 'AI 뉴스 데일리';
 const NEWS_WINDOW_HOURS = 48;
@@ -85,9 +84,13 @@ export async function GET() {
 ${urls.join('\n')}
 </urlset>`;
 
-  return new NextResponse(xml, {
+  // content-length를 명시해야 일부 크롤러가 chunked 응답을 무시하지 않습니다.
+  const body = new TextEncoder().encode(xml);
+
+  return new NextResponse(body, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
+      'Content-Length': String(body.byteLength),
       'Cache-Control': 'public, max-age=600, s-maxage=600',
     },
   });
