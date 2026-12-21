@@ -172,6 +172,20 @@ export class ProcessingPipeline {
       { perspective: 'NEUTRAL', summary: neutralSummary },
     ];
 
+    if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
+      console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
+    } else {
+      console.log('[Processor] 🎭 분야별 3인 기자 병렬 생성 (사실만/진보/보수)');
+    }
+
+    const [progressive, conservative] = await Promise.all([
+      this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
+      this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
+    ]);
+
+    if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
+    if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
+
     // Engagement 집계 (모든 관점이 동일 소스 공유)
     const engagement = cluster.items.reduce(
       (acc, item) => ({
