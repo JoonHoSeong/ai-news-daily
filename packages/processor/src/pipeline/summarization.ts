@@ -56,7 +56,7 @@ export class SummarizationService {
       let result = this.validateAndSanitize(parsed);
 
       // 언어 오염 감지 (로컬 모델이 중국어/일본어 조각을 섞는 버그) → 1회 재시도
-      if (result && this.hasLanguageContamination(result.summaryKo)) {
+      if (result && this.isContaminated(result)) {
         console.log('[Summarization] Language contamination detected, retrying...');
         result = await this.retryWithLanguageFix(systemPrompt, userPrompt, result);
       }
@@ -150,7 +150,7 @@ export class SummarizationService {
       let neutral = mapPerspective('neutral');
       if (!neutral) return null;
 
-      if (this.hasLanguageContamination(neutral.summaryKo)) {
+      if (this.isContaminated(neutral)) {
         console.log('[Summarization:all] Language contamination detected in neutral, retrying...');
         const fixed = await this.retryWithLanguageFix(systemPrompt, userPrompt, neutral);
         if (fixed) neutral = fixed;
@@ -180,6 +180,36 @@ export class SummarizationService {
     // 히라가나/가타카나 (일본어) - U+3040-U+30FF
     const kana = /[\u3040-\u30FF]/;
     return cjkIdeographs.test(text) || kana.test(text);
+  }
+
+  /**
+   * 제목과 요약을 함께 검사한다.
+   * 기존에는 summaryKo만 검사해 titleKo의 중국어 오염이 그대로 게시됐다.
+   */
+  private isContaminated(result: { titleKo?: string; summaryKo?: string }): boolean {
+    return (
+      this.hasLanguageContamination(result.titleKo ?? '') ||
+      this.hasLanguageContamination(result.summaryKo ?? '')
+    );
+  }
+
+  /**
+   * 중국어·일본어 문자를 제거하는 결정적(deterministic) 마지막 방어선.
+   *
+   * LLM이 한국어 단어 뒤에 중국어 동의어를 중복 출력하는 버그가 있어,
+   * 오염 구간을 삭제하면 대개 자연스러운 한국어가 된다:
+   *   관료机构 축소 → 관료 축소 / 대상罪名은 → 대상은 / 송금业务的 관리 → 송금 관리
+   *
+   * 단, 괄호 안의 한자는 한국어 표기법(반(半)지도학습, 구(舊)미국)이므로 보존한다.
+   */
+  private stripForeignScripts(text: string): string {
+    const FOREIGN = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF]+/g;
+    return text
+      // 괄호 그룹과 그 외 구간으로 분리: 괄호 안은 보존, 밖만 정리
+      .replace(/(\([^()]*\)|（[^（）]*）)|([^()（）]+)/g, (match, paren, plain) =>
+        paren ? paren : plain.replace(FOREIGN, '')
+      )
+      .replace(/[ \t]{2,}/g, ' ');
   }
 
   /**
@@ -452,7 +482,7 @@ ${sourcesText}`;
       if (!validated) return null;
 
       // 언어 오염 감지 → 재시도 (관점 버전)
-      if (this.hasLanguageContamination(validated.summaryKo)) {
+      if (this.isContaminated(validated)) {
         console.log(`[Summarization:${perspective}] Language contamination detected, retrying...`);
         const fixed = await this.retryWithLanguageFix(systemPrompt, userPrompt, validated);
         if (fixed) validated = fixed;
@@ -512,17 +542,20 @@ ${sourcesText}`;
 
   /** HTML 태그 제거 (plain text 필드용) */
   private stripTags(text: string): string {
-    return text.replace(/<[^>]*>/g, '').trim();
+    return this.stripForeignScripts(text.replace(/<[^>]*>/g, '').trim());
   }
 
   private sanitizeSummary(html: string): string {
     // 허용된 태그만 통과: p, strong, em, a, br + 본문 출처 번호([0], [1]) 제거
-    return html
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-      .replace(/on\w+="[^"]*"/gi, '')
-      .replace(/on\w+='[^']*'/gi, '')
-      .replace(/javascript:/gi, '')
-      .replace(/\s*\[\d+\]/g, '');
+    // 모든 텍스트 필드의 관문이므로 외국 문자 제거도 여기서 함께 수행한다.
+    return this.stripForeignScripts(
+      html
+        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+        .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+        .replace(/on\w+="[^"]*"/gi, '')
+        .replace(/on\w+='[^']*'/gi, '')
+        .replace(/javascript:/gi, '')
+        .replace(/\s*\[\d+\]/g, '')
+    );
   }
 }
