@@ -13,7 +13,21 @@ export class SummarizationService {
   private client: OpenAI;
   private model: string;
   private readonly MAX_TOKENS = 4000; // reasoning 토큰 고려하여 여유있게
-  private readonly TEMPERATURE = 0.3;
+  // 로컬 모델(LiteLLM 게이트웨이 경유)일수록 중국어 조각 누출이 잦아 온도를 낮게 유지한다.
+  private readonly TEMPERATURE = 0.15;
+
+  /**
+   * 로컬 모델이 "한국어 단어 + 중국어 동의어"를 중복 출력하는 버그에 대한 구체적 금지 예시.
+   * 추상적 지시("외국어 금지")보다 실제 실패 패턴을 보여줄 때 재발률이 낮다.
+   */
+  private readonly ANTI_CONTAMINATION_RULE = `
+- 한국어 단어 뒤에 중국어·일본어 단어를 절대 붙이지 마세요.
+  나쁜 예: "관료机构 축소"  → 좋은 예: "관료 축소"
+  나쁜 예: "대상罪名은"    → 좋은 예: "대상은"
+  나쁜 예: "송금业务的 관리" → 좋은 예: "송금 관리"
+  나쁜 예: "에레라는此前 텍사스주" → 좋은 예: "에레라는 텍사스주"
+- 한자는 괄호 주석용으로도 쓰지 마세요. 반(半)지도학습 → 강화학습, 구(舊)미국 → 기존 미국
+- 태그에도 중국어 금지: 나쁜 예 "强化학습GRPO" → 좋은 예 "강화학습GRPO"`;
 
   constructor() {
     const env = getEnv();
@@ -86,7 +100,7 @@ export class SummarizationService {
 2. 각 titleKo는 60자 이내, 클릭베이트 금지.
 3. 각 summaryKo·summaryEn은 반드시 2~3개의 짧은 문단(<p>...</p>)으로 나누고, 각 문단은 1~2문장으로 간결하게 작성하며 핵심 수치·키워드는 <strong>으로 강조하세요.
 4. 본문에 [0], [1] 같은 출처 번호를 절대 넣지 마세요.
-5. Ko 필드는 순수 한국어만, En 필드는 자연스러운 영어만 사용.
+5. Ko 필드는 순수 한국어만, En 필드는 자연스러운 영어만 사용.${this.ANTI_CONTAMINATION_RULE}
 6. 마크다운 코드펜스 없이 유효한 JSON만 반환.
 
 출력 JSON 형식:
@@ -109,7 +123,7 @@ export class SummarizationService {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        temperature: 0.35,
+        temperature: this.TEMPERATURE,
         max_tokens: 4500,
         response_format: { type: 'json_object' },
       });
@@ -212,6 +226,14 @@ export class SummarizationService {
       .replace(/[ \t]{2,}/g, ' ');
   }
 
+  /** 오염 구간에서 실제 문제 문자열을 뽑아낸다 (재시도 프롬프트에 구체적으로 지적용) */
+  private extractForeignRuns(text: string): string[] {
+    const runs = text
+      .replace(/\([^()]*\)/g, '')
+      .match(/[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF]+/g);
+    return runs ? [...new Set(runs)] : [];
+  }
+
   /**
    * 언어 수정 재시도: 오염된 요약을 보여주고 순수 한국어로 다시 작성 요청
    */
@@ -229,13 +251,15 @@ export class SummarizationService {
           { role: 'assistant', content: JSON.stringify({ titleKo: contaminated.titleKo, summaryKo: contaminated.summaryKo }) },
           {
             role: 'user',
-            content: `위 요약에 중국어/일본어 문자가 섞여 있습니다 (예: 한자, 가나).\
-전문을 순수 한국어로 다시 작성하세요.외국 문자는 하나도 허용하지 않습니다.\
-내용과 사실은 동일하게 유지하되, 모든 문장을 자연스러운 한국어로 다시 씁니다.\
+            content: `위 요약에 중국어/일본어 문자가 섞여 있습니다.
+문제로 발견된 문자: ${this.extractForeignRuns(`${contaminated.titleKo} ${contaminated.summaryKo}`).join(', ') || '(확인 필요)'}
+이 문자들은 삭제하고 전체를 자연스러운 한국어로 다시 쓰세요.
+예: "관료机构 축소"는 "관료 축소"로, "대상罪名은"은 "대상은"으로 고칩니다.
+한자·가나·중국어는 하나도 남기면 안 됩니다. 사실과 내용은 동일하게 유지하세요.
 JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
           },
         ],
-        temperature: 0.2,
+        temperature: this.TEMPERATURE,
         max_tokens: this.MAX_TOKENS,
       });
 
@@ -378,7 +402,7 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
 4. 카테고리: TODAY/YOUTUBE/FEATURES/MARKETS/OTHER/BREAKING/INSIGHTS/AI_ML/SEMICONDUCTOR/ROBOTICS/STARTUP/BIGTECH/SECURITY/BIO_HEALTH/FINTECH/GAMING/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/GENERAL_TECH/SCIENCE/BUSINESS/STARTUP/GENERAL/SEMICONDUCTOR/ROBOTICS/AI_ML/BIGTECH/SECURITY/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/BIO_HEALTH/FINTECH/GAMING/POLICY/QUANTUM 중 하나
 5. 태그: 핵심 키워드 3-5개 (영문/한글 혼용 가능)
 6. 편향 금지: 특정 기업/인물 찬양/비방 금지, 중립적 어조
-7. 순수 한국어만 사용 (외국어 금지)
+7. 순수 한국어만 사용 (외국어 금지)${this.ANTI_CONTAMINATION_RULE}
 8. 출력: JSON만 반환, 마크다운 금지
 9. politicalAngle 판단: 이 뉴스가 사회적 쟁점(규제, 노동, 기업 책임, 국가 경쟁력, 형평성 등)을 담고 있으면 true
 10. controversyPoints: 쟁점이 있다면 양측의 핵심 입장/논점을 2-4개 정리
@@ -407,7 +431,7 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
 - 제공된 사실만 사용. 절대 사실을 조작하거나 과장하지 말 것
 - 본문에 [0], [1] 같은 출처 번호를 넣지 마세요 (출처는 하단에 별도 표시됨)
 - 불확실한 내용은 "~할 것으로 보인다" 등 헤지 표현 사용
-- 순수 한국어만 사용
+- 순수 한국어만 사용${this.ANTI_CONTAMINATION_RULE}
 - 출력: JSON만 반환 (titleKo, summaryKo, tags만)
 - summaryKo는 반드시 2~3개의 짧은 문단(<p>...</p>)으로 나누고, 각 문단은 1~2문장으로 간결하게 작성하며 핵심 수치·키워드는 <strong>으로 강조하세요
 - 분량: 3-5문장`;
@@ -465,7 +489,7 @@ ${sourcesText}`;
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        temperature: 0.4, // 관점expressiveness slightly higher
+        temperature: this.TEMPERATURE,
         max_tokens: this.MAX_TOKENS,
       });
 
