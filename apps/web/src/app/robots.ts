@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/api/'],
     },
-    sitemap: `${publicSite}/sitemap.xml`,
-    host: publicSite,
+    // `host` 지시어는 Yandex 전용 비표준 문법이라 Google은 무시합니다.
+    sitemap: [`${publicSite}/sitemap.xml`, `${publicSite}/news-sitemap.xml`],
   };
 }
