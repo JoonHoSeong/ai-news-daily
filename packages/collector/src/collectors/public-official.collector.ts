@@ -1,6 +1,7 @@
 import Parser from 'rss-parser';
 import { createHash } from 'crypto';
 import { PrismaClient, SourcePlatform } from '@prisma/client';
+import { classifyNews } from '../../../shared/src/news';
 import { isApprovedUrl } from '../../../shared/src/publication';
 import { CollectionResult } from '../types';
 import { RawItemRepository } from '../repositories/raw-item.repository';
@@ -88,7 +89,7 @@ export const OFFICIAL_FEEDS: OfficialFeed[] = [
 ];
 
 const MAX_AGE_DAYS = 7;
-const MAX_PER_FEED = 8;
+const MAX_KOREA_PAGES = 10;
 
 function stripHtml(input: string): string {
   return input
@@ -97,10 +98,97 @@ function stripHtml(input: string): string {
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#x27;|&#39;/gi, "'")
+    .replace(/&quot;|&#0*34;/gi, '"')
+    .replace(/&#x27;|&#0*39;/gi, "'")
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export interface ParsedKoreaKrArticle {
+  title: string;
+  authorName: string;
+  body: string;
+  publishedAt: Date;
+  desk: string;
+  topic: string;
+  category: string;
+}
+
+const KOREA_KR_LISTS = [
+  {
+    id: 'policyNews',
+    listUrl: 'https://www.korea.kr/news/policyNewsList.do',
+    viewUrl: (id: string) => `https://www.korea.kr/news/policyNewsView.do?newsId=${id}`,
+  },
+  {
+    id: 'pressRelease',
+    listUrl: 'https://www.korea.kr/briefing/pressReleaseList.do',
+    viewUrl: (id: string) => `https://www.korea.kr/briefing/pressReleaseView.do?newsId=${id}`,
+  },
+];
+
+export function parseKoreaKrArticle(html: string, url: string): ParsedKoreaKrArticle | null {
+  if (!isApprovedUrl(url)) return null;
+  // Strict KOGL Type 1 (공공누리 제1유형: 출처표시) check only.
+  const hasType1 = html.includes('공공누리 제1유형') || html.includes('공공저작물 자유이용허락 1유형');
+  const hasRestricted =
+    html.includes('제2유형') ||
+    html.includes('제3유형') ||
+    html.includes('제4유형') ||
+    html.includes('공공누리가 부착되지 않은');
+  if (!hasType1 || hasRestricted) return null;
+
+  const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1];
+  const h1Title = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const title = stripHtml(ogTitle || h1Title || '');
+  if (!title) return null;
+
+  const infoDate = html.match(/<span>\s*(202\d)\.(\d{2})\.(\d{2})\s*<\/span>/) ??
+    html.match(/(202\d)-(\d{2})-(\d{2})/);
+  const publishedAt = infoDate
+    ? new Date(`${infoDate[1]}-${infoDate[2]}-${infoDate[3]}T09:00:00+09:00`)
+    : new Date();
+
+  const deptMatch = html.match(/<span>\s*(202\d\.\d{2}\.\d{2})\s*<\/span>\s*<span>\s*([^<]+?)\s*<\/span>/);
+  const dept = deptMatch ? stripHtml(deptMatch[2]) : '';
+  const authorName = dept && dept !== '정책브리핑' ? `대한민국 정책브리핑 (${dept})` : '대한민국 정책브리핑';
+
+  const contStart = html.search(/<div[^>]+class=["'][^"']*view_cont[^"']*["'][^>]*>/i);
+  if (contStart < 0) return null;
+  const afterStart = html.slice(contStart);
+  const openTagEnd = afterStart.indexOf('>');
+  if (openTagEnd < 0) return null;
+  const inner = afterStart.slice(openTagEnd + 1);
+  const stopIdx = inner.search(/<div[^>]+class=["'][^"']*(?:copyright|kogl|btn|sns|view_foot)[^"']*["'][^>]*>|<\/article>/i);
+  const rawBody = stopIdx > 0 ? inner.slice(0, stopIdx) : inner.slice(0, 12000);
+
+  // Strip figures/images/scripts/styles so third-party photo captions are never ingested.
+  const cleanedHtml = rawBody
+    .replace(/<figure[\s\S]*?<\/figure>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<img[^>]*>/gi, ' ');
+  const body = stripHtml(cleanedHtml).slice(0, 3500);
+  if (body.length < 80) return null;
+
+  let topic = classifyNews('politics', title);
+  let desk = 'politics';
+  let category = 'POLICY';
+  if (topic === 'justice') {
+    desk = 'society';
+    category = 'GENERAL';
+  } else if (topic === 'sports') {
+    desk = 'sports';
+    category = 'GENERAL';
+  } else if (/경제|금융|수출|물가|부동산|증시|금리/.test(title)) {
+    desk = 'economy';
+    topic = 'economy';
+    category = 'MARKETS';
+  } else if (!topic) {
+    topic = 'policy';
+  }
+
+  return { title, authorName, body, publishedAt, desk, topic, category };
 }
 
 export class PublicOfficialCollector {
@@ -121,13 +209,11 @@ export class PublicOfficialCollector {
     for (const feed of OFFICIAL_FEEDS) {
       try {
         const parsed = await parser.parseURL(feed.url);
-        const recent = (parsed.items || [])
-          .filter(item => {
-            if (!item.link || !item.title || !isApprovedUrl(item.link)) return false;
-            const ts = Date.parse(item.isoDate || item.pubDate || '');
-            return Number.isFinite(ts) ? ts >= cutoff : true;
-          })
-          .slice(0, MAX_PER_FEED);
+        const recent = (parsed.items || []).filter(item => {
+          if (!item.link || !item.title || !isApprovedUrl(item.link)) return false;
+          const ts = Date.parse(item.isoDate || item.pubDate || '');
+          return Number.isFinite(ts) ? ts >= cutoff : true;
+        });
 
         itemsFound += recent.length;
 
@@ -173,6 +259,12 @@ export class PublicOfficialCollector {
       await new Promise(resolve => setTimeout(resolve, 500));
     }
 
+    const koreaResult = await this.collectKoreaPolicy(cutoff);
+    itemsFound += koreaResult.itemsFound;
+    itemsNew += koreaResult.itemsNew;
+    itemsDuplicate += koreaResult.itemsDuplicate;
+    itemsError += koreaResult.itemsError;
+
     const result: CollectionResult = {
       itemsFound,
       itemsNew,
@@ -190,5 +282,108 @@ export class PublicOfficialCollector {
     });
     console.log('[PublicOfficial]', JSON.stringify(result));
     return result;
+  }
+
+  private async collectKoreaPolicy(cutoff: number): Promise<Omit<CollectionResult, 'latencyMs'>> {
+    let itemsFound = 0;
+    let itemsNew = 0;
+    let itemsDuplicate = 0;
+    let itemsError = 0;
+    const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; ai-news-daily/1.0)' };
+
+    for (const source of KOREA_KR_LISTS) {
+      const seenIds = new Set<string>();
+      for (let page = 1; page <= MAX_KOREA_PAGES; page++) {
+        try {
+          const listRes = await fetch(`${source.listUrl}?pageIndex=${page}`, {
+            headers,
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!listRes.ok) {
+            itemsError++;
+            console.warn('[PublicOfficial] korea.kr list', source.id, page, listRes.status);
+            break;
+          }
+          const listHtml = await listRes.text();
+          const pageIds = Array.from(new Set(Array.from(listHtml.matchAll(/newsId=(\d+)/g), m => m[1])))
+            .filter(id => !seenIds.has(id));
+          if (pageIds.length === 0) break;
+          for (const id of pageIds) seenIds.add(id);
+
+          // Skip already-stored items without redundant detail fetches.
+          const existing = await prisma.rawItem.findMany({
+            where: { sourceId: { in: pageIds.map(id => `official:korea:${id}`) } },
+            select: { sourceId: true },
+          });
+          const existingSet = new Set(existing.map(row => row.sourceId));
+          const toFetch: string[] = [];
+          for (const id of pageIds) {
+            if (existingSet.has(`official:korea:${id}`)) {
+              itemsDuplicate++;
+            } else {
+              toFetch.push(id);
+            }
+          }
+
+          let parsedCount = 0;
+          let olderCount = 0;
+
+          for (const newsId of toFetch) {
+            const url = source.viewUrl(newsId);
+            if (!isApprovedUrl(url)) continue;
+            try {
+              const detailRes = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+              if (!detailRes.ok) {
+                itemsError++;
+                continue;
+              }
+              const html = await detailRes.text();
+              const parsed = parseKoreaKrArticle(html, url);
+              if (!parsed) continue;
+              parsedCount++;
+              if (parsed.publishedAt.getTime() < cutoff) {
+                olderCount++;
+                continue;
+              }
+
+              itemsFound++;
+              const saved = await this.repo.upsert({
+                sourcePlatform: SourcePlatform.RSS,
+                sourceId: `official:korea:${newsId}`,
+                url,
+                authorName: parsed.authorName,
+                title: parsed.title,
+                content: `${parsed.title}\n\n${parsed.body}`,
+                summaryHint: parsed.body.slice(0, 300),
+                publishedAt: parsed.publishedAt,
+                language: 'ko',
+                rawData: {
+                  desk: parsed.desk,
+                  topic: parsed.topic,
+                  category: parsed.category,
+                  officialFeed: 'korea.kr',
+                  license: 'KOGL-1',
+                },
+              });
+              if (saved.isNew) itemsNew++;
+              else itemsDuplicate++;
+            } catch (itemErr) {
+              itemsError++;
+              console.warn('[PublicOfficial] korea.kr item', newsId, itemErr instanceof Error ? itemErr.message.slice(0, 80) : 'error');
+            }
+            await new Promise(resolve => setTimeout(resolve, 200));
+          }
+
+          if (page >= 2 && parsedCount > 0 && olderCount === parsedCount) break;
+        } catch (listErr) {
+          itemsError++;
+          console.warn('[PublicOfficial] korea.kr', source.id, page, listErr instanceof Error ? listErr.message.slice(0, 120) : 'error');
+          break;
+        }
+      }
+    }
+
+    console.log('[PublicOfficial] korea.kr', JSON.stringify({ itemsFound, itemsNew, itemsDuplicate, itemsError }));
+    return { itemsFound, itemsNew, itemsDuplicate, itemsError };
   }
 }

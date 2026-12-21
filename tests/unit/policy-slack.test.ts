@@ -2,6 +2,7 @@ import { articleTopic, classifyNews, desks, newsTags, topics } from '../../packa
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexRow } from '../../packages/collector/src/collectors/newspaper-rss.collector';
+import { parseKoreaKrArticle } from '../../packages/collector/src/collectors/public-official.collector';
 import { buildIndexBlocks, SlackDistributor } from '../../packages/distributor/src/channels/slack.distributor';
 
 import { isApprovedUrl, maySummarize, publisherSummary } from '../../packages/shared/src/publication';
@@ -109,4 +110,33 @@ test('buildIndexBlocks groups links by desk, caps samples at 3, and uses publicS
   const bulletCount = (politicsBlock.text.text.match(/^• /gm) ?? []).length;
   assert.equal(bulletCount, 3);
   assert.ok(politicsBlock.text.text.includes('(5건)'));
+});
+
+test('parseKoreaKrArticle only accepts KOGL Type 1 and strips figure captions', () => {
+  const url = 'https://www.korea.kr/news/policyNewsView.do?newsId=123456';
+  const bodyText = '정부가 내년도 주요 민생 지원 정책과 중소기업 금융 지원 방안을 확정해 발표했습니다. 세부 시행 일정과 신청 절차는 관계 부처 누리집에서 확인할 수 있으며 내년 상반기부터 순차 적용됩니다.';
+  const makeHtml = (licenseText: string) => `
+    <html>
+      <head><meta property="og:title" content="정부 &#034;민생 지원&#034; 대책 발표"></head>
+      <body>
+        <div class="info"><span>2026.12.21</span><span>기획재정부</span></div>
+        <div class="view_cont">
+          <figure><img src="https://example.com/a.jpg" alt="캡션"/><figcaption>무단 전재-재배포 금지</figcaption></figure>
+          <p>${bodyText}</p>
+        </div>
+        <div class="copyright">${licenseText}</div>
+      </body>
+    </html>`;
+
+  const ok = parseKoreaKrArticle(makeHtml('공공누리 제1유형(출처표시)의 조건'), url);
+  assert.ok(ok);
+  assert.equal(ok.title, '정부 "민생 지원" 대책 발표');
+  assert.equal(ok.authorName, '대한민국 정책브리핑 (기획재정부)');
+  assert.ok(ok.body.includes('민생 지원 정책'));
+  assert.ok(!ok.body.includes('무단 전재'));
+  assert.equal(ok.desk, 'politics');
+
+  assert.equal(parseKoreaKrArticle(makeHtml('공공누리 제2유형(출처표시+상업적 이용금지)'), url), null);
+  assert.equal(parseKoreaKrArticle(makeHtml('공공누리 제4유형'), url), null);
+  assert.equal(parseKoreaKrArticle(makeHtml('공공누리가 부착되지 않은 자료는 담당자와 협의'), url), null);
 });
