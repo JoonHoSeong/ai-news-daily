@@ -12,8 +12,9 @@ import { HackerNewsCollector } from '../collectors/hackernews.collector';
 import { GitHubTrendingCollector } from '../collectors/github-trending.collector';
 import { ArxivCollector } from '../collectors/arxiv.collector';
 import { NewspaperRSSCollector } from '../collectors/newspaper-rss.collector';
+import { PublicOfficialCollector } from '../collectors/public-official.collector';
 
-export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv' | 'newspaper';
+export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github' | 'arxiv' | 'newspaper' | 'official';
 
 /** Redis 연결 옵션 (redis://user:pass@host:port 지원) */
 function getRedisConnection() {
@@ -64,6 +65,9 @@ export class CollectionQueue {
             break;
           case 'newspaper':
             await new NewspaperRSSCollector().collect(job.data.liveOnly === true);
+            break;
+          case 'official':
+            await new PublicOfficialCollector().collect();
             break;
           default:
             throw new Error(`Unknown source: ${source}`);
@@ -154,6 +158,10 @@ export class CollectionQueue {
       opts: { removeOnComplete: 10, removeOnFail: 5 },
     });
     scheduled.push('Newspaper RSS (분야별 10분, 전체 30분)');
+
+    // Public official press releases (Public Domain US federal feeds): every 2 hours
+    await this.addRepeat('collect-official', 'official', '0 */2 * * *');
+    scheduled.push('공공·정부 공식 발표 (2시간)');
 
     console.log(`[CollectionQueue] 📅 반복 스케줄 등록: ${scheduled.join(', ')}`);
   }

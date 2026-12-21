@@ -11,6 +11,10 @@ export const approvedPrefixes = [
   'https://www.whitehouse.gov/',
   'https://www.federalreserve.gov/',
   'https://www.sec.gov/',
+  'https://www.ftc.gov/',
+  'https://www.justice.gov/',
+  'https://www.fda.gov/',
+  'https://www.nasa.gov/',
   'https://www.nist.gov/',
 ] as const;
 

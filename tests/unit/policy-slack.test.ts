@@ -22,6 +22,10 @@ test('news links do not republish unlicensed text or reach the LLM', () => {
   assert.equal(isApprovedUrl('http://arxiv.org/abs/2612.12345v1'), true);
   assert.equal(isApprovedUrl('https://github.com/openai/math'), true);
   assert.equal(isApprovedUrl('https://www.korea.kr/news/policyNewsView.do?newsId=1'), true);
+  assert.equal(isApprovedUrl('https://www.ftc.gov/news-events/news/press-releases/1'), true);
+  assert.equal(isApprovedUrl('https://www.justice.gov/opa/pr/example'), true);
+  assert.equal(isApprovedUrl('https://www.fda.gov/news-events/press-announcements/example'), true);
+  assert.equal(isApprovedUrl('https://www.nasa.gov/news-release/example'), true);
   assert.equal(maySummarize([{ url: 'https://arxiv.org/abs/2612.12345v1' }, { url: 'https://github.com/openai/math' }]), true);
   assert.equal(maySummarize([{ url: 'https://arxiv.org/abs/2612.12345v1' }, { url: 'https://www.chosun.com/1' }]), false);
   assert.equal(publisherSummary(url, 'not licensed'), undefined);
