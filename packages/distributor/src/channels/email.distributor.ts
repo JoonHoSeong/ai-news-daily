@@ -5,6 +5,7 @@
 import { Resend } from 'resend';
 import { PrismaClient } from '@prisma/client';
 import { getEnv } from '@ai-news/shared/config';
+import { publicSite } from '../../../shared/src/public-site';
 
 const prisma = new PrismaClient();
 
@@ -184,7 +185,7 @@ export class EmailDistributor {
       for (const article of articles.slice(0, 3)) {
         const title = locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
         const summary = locale === 'ko' ? article.summaryKo : (article.summaryEn || article.summaryKo);
-        const link = `${getEnv().APP_URL}/${locale}/d/${article.slug}`;
+        const link = `${publicSite}/${locale}/d/${article.slug}`;
 
         html += `
     <article style="margin-bottom: 20px; padding: 15px; background: #F9FAFB; border-radius: 8px;">
@@ -205,7 +206,7 @@ export class EmailDistributor {
       이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다. 사실 확인은 원문 링크에서 해주세요.
     </p>
     <p style="color: #9CA3AF; font-size: 12px;">
-      <a href="${getEnv().APP_URL}/${locale}/unsubscribe?email=${encodeURIComponent(subscriber.email)}" style="color: #6B7280;">구독 취소</a>
+      <a href="${publicSite}/${locale}/unsubscribe?email=${encodeURIComponent(subscriber.email)}" style="color: #6B7280;">구독 취소</a>
     </p>
   </footer>
 </body>
@@ -218,7 +219,7 @@ export class EmailDistributor {
     const locale = subscriber.locale as 'ko' | 'en';
     const title = locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
     const summary = locale === 'ko' ? article.summaryKo : (article.summaryEn || article.summaryKo);
-    const link = `${getEnv().APP_URL}/${locale}/d/${article.slug}`;
+    const link = `${publicSite}/${locale}/d/${article.slug}`;
 
     return `
 <!DOCTYPE html>
@@ -237,7 +238,7 @@ export class EmailDistributor {
   </article>
   <footer style="text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid #E5E7EB;">
     <p style="color: #9CA3AF; font-size: 12px;">
-      <a href="${getEnv().APP_URL}/${locale}/unsubscribe?email=${encodeURIComponent(subscriber.email)}" style="color: #6B7280;">구독 취소</a>
+      <a href="${publicSite}/${locale}/unsubscribe?email=${encodeURIComponent(subscriber.email)}" style="color: #6B7280;">구독 취소</a>
     </p>
   </footer>
 </body>

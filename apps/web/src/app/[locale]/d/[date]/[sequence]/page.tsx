@@ -1,3 +1,4 @@
+import { prisma } from '@/lib/db';
 // =============================================================================
 // AI News Daily - Article Detail Page
 // =============================================================================
@@ -14,7 +15,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const article = await getArticleBySlug(params.locale, params.date, parseInt(params.sequence));
-  if (!article) return { title: 'Article Not Found' };
+  if (!article) return { title: params.locale === 'ko' ? '원문에서 읽기' : 'Read the original', robots: { index: false } };
 
   const title = params.locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
 
@@ -57,7 +58,24 @@ export default async function ArticlePage({ params }: PageProps) {
     getPrevNextArticles(locale, date, sequence),
   ]);
 
-  if (!article) notFound();
+  if (!article) {
+    const original = await prisma.article.findFirst({
+      where: { slug: `${date}/${sequence}`, status: 'PUBLISHED' },
+      select: { primarySourceUrl: true },
+    });
+    if (!original || !/^https?:\/\//i.test(original.primarySourceUrl)) notFound();
+    const url = new URL(original.primarySourceUrl);
+    if (url.username || url.password) notFound();
+    return (
+      <section className="mx-auto max-w-2xl space-y-5 py-10">
+        <h1 className="text-2xl font-bold">{locale === 'ko' ? '원문에서 읽기' : 'Read the original'}</h1>
+        <p>{locale === 'ko' ? '이 기사에는 원문 링크만 제공합니다.' : 'Only the source link is available for this story.'}</p>
+        <a className="inline-block font-semibold text-primary underline" href={url.href} rel="noopener noreferrer" target="_blank">
+          {url.hostname}
+        </a>
+      </section>
+    );
+  }
 
   // 같은 스토리의 모든 관점 조회 (다중 관점 보도)
   const perspectives = await getStoryPerspectives(article.storyId);

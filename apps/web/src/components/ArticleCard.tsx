@@ -4,6 +4,7 @@
 
 'use client';
 
+import { articleTopic } from '@ai-news/shared/news';
 import { ArticleSummary, Category } from '@ai-news/shared/types';
 import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
 import { formatTimeAgo, formatNumber } from '@/lib/utils';
@@ -56,7 +57,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
         <div className="p-4 space-y-2">
           {showCategory && config && (
             <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full">
-              {config.label[locale]}
+              {articleTopic(article.tags)?.[locale] ?? config.label[locale]}
             </span>
           )}
           <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
@@ -80,7 +81,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
           <div className="flex-1 min-w-0">
             {showCategory && config && (
               <span className="inline-block px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 rounded-full mb-2">
-                {config.label[locale]}
+                {articleTopic(article.tags)?.[locale] ?? config.label[locale]}
               </span>
             )}
             <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
@@ -88,7 +89,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
             </h3>
             <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {article.tags.slice(0, 3).map(tag => (
+              {article.tags.filter(tag => !tag.startsWith('분야/')).slice(0, 3).map(tag => (
                 <span key={tag} className="px-2 py-0.5 bg-muted rounded">{tag}</span>
               ))}
             </div>
@@ -116,7 +117,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
     <article className="group p-4 bg-card rounded-xl border border-border transition-shadow hover:shadow-card-hover">
       {showCategory && config && (
         <span className="inline-block px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary rounded-full mb-3">
-          {config.label[locale]}
+          {articleTopic(article.tags)?.[locale] ?? config.label[locale]}
         </span>
       )}
       <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors mb-2">
@@ -126,7 +127,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
 
       {article.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-3">
-          {article.tags.slice(0, 4).map(tag => (
+          {article.tags.filter(tag => !tag.startsWith('분야/')).slice(0, 4).map(tag => (
             <span key={tag} className="px-2 py-0.5 text-xs bg-muted rounded text-muted-foreground">
               {tag}
             </span>

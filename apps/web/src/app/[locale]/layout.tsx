@@ -14,10 +14,10 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: {
-    default: 'AI 뉴스 데일리 — 뉴스가 되기 전에, 타임라인에서 먼저',
+    default: 'AI 뉴스 데일리 — 분야별 종합 뉴스',
     template: '%s | AI 뉴스 데일리',
   },
-  description: 'AI를 쓰는 사람이 알아야 할 소식을 Hacker News·arXiv·GitHub·주요 언론·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다.',
+  description: '국내외 정치와 정책부터 경제, 사회, 국제, 생활·문화, 스포츠, IT·과학까지 분야별로 전합니다.',
   openGraph: {
     type: 'website',
     locale: 'ko_KR',

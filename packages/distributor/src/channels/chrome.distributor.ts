@@ -4,6 +4,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { getEnv } from '@ai-news/shared/config';
+import { articleLink, publicSite } from '../../../shared/src/public-site';
 
 const prisma = new PrismaClient();
 
@@ -52,7 +53,7 @@ export class ChromeExtensionDistributor {
     const heroArticle = articles[0]; // Top story
     const quickLinks = articles.slice(1, 6).map(a => ({
       title: a.titleKo,
-      url: `${getEnv().APP_URL}/ko/d/${a.slug}`,
+      url: articleLink(a.slug),
       category: a.category,
     }));
 
@@ -60,12 +61,12 @@ export class ChromeExtensionDistributor {
       hero: {
         title: heroArticle?.titleKo,
         summary: heroArticle?.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 150),
-        url: heroArticle ? `${getEnv().APP_URL}/ko/d/${heroArticle.slug}` : null,
+        url: heroArticle ? articleLink(heroArticle.slug) : null,
         imageUrl: heroArticle?.ogImageUrl,
       },
       quickLinks,
       subscribeCta: {
-        email: `${getEnv().APP_URL}/ko/subscribe`,
+        email: `${publicSite}/ko/subscribe`,
         slack: 'https://slack.com',
         discord: 'https://discord.com',
       },

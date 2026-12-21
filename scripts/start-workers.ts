@@ -44,7 +44,11 @@ async function main() {
   // ==========================================================================
   // 2. 처리 큐 시작
   // ==========================================================================
-  const processingQueue = new ProcessingQueue();
+  const { SlackDistributor } = await import('../packages/distributor/src/channels/slack.distributor');
+  const slack = process.env.SLACK_BOT_TOKEN && process.env.SLACK_CHANNEL_DAILY
+    ? new SlackDistributor() : undefined;
+  if (!slack) console.warn('[Daemon] Slack disabled. Check SLACK_BOT_TOKEN and SLACK_CHANNEL_DAILY');
+  const processingQueue = new ProcessingQueue(slack && (ids => slack.sendPublished(ids)), slack && (() => slack.sendIndexUpdate()));
   await processingQueue.scheduleRecurring();
 
   // ==========================================================================
@@ -66,7 +70,8 @@ async function main() {
   // ==========================================================================
   // 4. 초기 수집 즉시 실행 (데몬 시작 직후)
   // ==========================================================================
-  console.log('\n🎯 초기 수집 실행: Hacker News, arXiv');
+  console.log('[Daemon] 초기 수집 실행: 신문, Hacker News, arXiv');
+  await collectionQueue.addJob('newspaper');
   await collectionQueue.addJob('hackernews');
   await collectionQueue.addJob('arxiv');
 
@@ -150,7 +155,7 @@ async function main() {
   console.log('\n✨ Worker Daemon 실행 중 (중지: Ctrl+C)');
   console.log('   스케줄:');
   console.log('   - Hacker News: 매시 30분');
-  console.log('   - RSS: 매시 정각');
+  console.log('   - RSS: 매시 정각, 분야별 신문: 10분마다, 전체 신문: 30분마다');
   console.log('   - GitHub Trending: 6시간마다');
   console.log('   - arXiv: 12시간마다');
   console.log('   - 처리: 15분마다 + 수집 완료 시 즉시 (체이닝)');

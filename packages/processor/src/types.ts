@@ -27,6 +27,7 @@ export interface Cluster {
 }
 
 export interface ProcessingResult {
+  articleIds?: string[];
   success: boolean;
   inputCount: number;
   clustersCount: number;

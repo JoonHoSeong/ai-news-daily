@@ -18,6 +18,7 @@ export type CollectionSource = 'x' | 'youtube' | 'rss' | 'hackernews' | 'github'
 /** Redis 연결 옵션 (redis://user:pass@host:port 지원) */
 function getRedisConnection() {
   const env = getEnv();
+  if (!env.REDIS_URL) throw new Error('REDIS_URL is required for workers');
   const parsed = new URL(env.REDIS_URL);
   return {
     host: parsed.hostname,
@@ -62,7 +63,7 @@ export class CollectionQueue {
             await new ArxivCollector().collect();
             break;
           case 'newspaper':
-            await new NewspaperRSSCollector().collect();
+            await new NewspaperRSSCollector().collect(job.data.liveOnly === true);
             break;
           default:
             throw new Error(`Unknown source: ${source}`);
@@ -74,6 +75,7 @@ export class CollectionQueue {
     this.worker.on('completed', (job) => {
       const source = job.data?.source || 'unknown';
       console.log(`[CollectionQueue] ✅ 수집 완료: ${source}`);
+      if (job.data.liveOnly) return;
       // 체이닝 콜백 (처리 파이프라인 트리거 등)
       for (const cb of this.onCompleteCallbacks) {
         try {
@@ -140,8 +142,18 @@ export class CollectionQueue {
     scheduled.push('arXiv (6시간)');
 
     // Newspaper RSS: 30분마다 (신문사 서버 부하 고려)
-    await this.addRepeat('collect-newspaper', 'newspaper', '*/30 * * * *');
-    scheduled.push('Newspaper RSS (30분)');
+    await this.queue.removeRepeatable('collect-newspaper', { pattern: '*/30 * * * *' });
+    await this.queue.upsertJobScheduler('newspaper-rss', { pattern: '7,37 * * * *' }, {
+      name: 'collect-newspaper',
+      data: { source: 'newspaper' },
+      opts: { removeOnComplete: 10, removeOnFail: 5 },
+    });
+    await this.queue.upsertJobScheduler('newspaper-live', { pattern: '17,27,47,57 * * * *' }, {
+      name: 'collect-newspaper-live',
+      data: { source: 'newspaper', liveOnly: true },
+      opts: { removeOnComplete: 10, removeOnFail: 5 },
+    });
+    scheduled.push('Newspaper RSS (분야별 10분, 전체 30분)');
 
     console.log(`[CollectionQueue] 📅 반복 스케줄 등록: ${scheduled.join(', ')}`);
   }

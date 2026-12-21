@@ -15,7 +15,7 @@ const footerLinks = {
     product: [
       { href: '/ko', label: '홈' },
       { href: '/ko/breaking', label: '실시간 속보' },
-      { href: '/ko/insights', label: 'AI 인사이트' },
+      { href: '/ko/insights', label: '기획·분석' },
       { href: '/ko/feed.xml', label: 'RSS 피드' },
     ],
     distribution: [
@@ -39,7 +39,7 @@ const footerLinks = {
     product: [
       { href: '/en', label: 'Home' },
       { href: '/en/breaking', label: 'Breaking News' },
-      { href: '/en/insights', label: 'AI Insights' },
+      { href: '/en/insights', label: 'Features' },
       { href: '/en/feed.xml', label: 'RSS Feed' },
     ],
     distribution: [
@@ -62,8 +62,8 @@ const footerLinks = {
 };
 
 const disclaimer = {
-  ko: '* 이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다. 사실 확인은 각 소식의 원문 링크에서 해주세요.',
-  en: '* Summaries and publishing on this page are done by an automated agent. Verify facts at each story\'s original links.',
+  ko: '기사의 권리는 각 권리자에게 있습니다. 내용과 정정 사항은 언론사 원문에서 확인하세요.',
+  en: 'Stories belong to their rights holders. Visit the publisher for updates and corrections.',
 };
 
 export function Footer({ locale }: FooterProps) {
@@ -85,8 +85,8 @@ export function Footer({ locale }: FooterProps) {
             </Link>
             <p className="text-sm text-muted-foreground">
               {locale === 'ko'
-                ? '뉴스가 되기 전에, 타임라인에서 먼저 만나는 AI 소식'
-                : 'AI news on the timeline, before it becomes news'}
+                ? '국내외 주요 뉴스를 분야별로 전합니다.'
+                : 'News from Korea and around the world.'}
             </p>
             <p className="text-xs text-muted-foreground/70">
               {disclaimer[locale]}
@@ -171,7 +171,7 @@ export function Footer({ locale }: FooterProps) {
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-              {locale === 'ko' ? '자동화 에이전트 발행' : 'Published by automated agent'}
+              {locale === 'ko' ? '원문 링크 자동 갱신' : 'Automatically updated links'}
             </span>
             <span className="flex items-center gap-1">
               <Heart className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />

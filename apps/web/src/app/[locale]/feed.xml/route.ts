@@ -1,3 +1,4 @@
+import { publicSite } from '@ai-news/shared/public-site';
 // =============================================================================
 // AI News Daily - RSS Feed Generation
 // =============================================================================
@@ -11,7 +12,7 @@ export async function GET(
   { params }: { params: { locale: string } }
 ) {
   const locale = params.locale as 'ko' | 'en';
-  const baseUrl = process.env.APP_URL || 'https://ailetter.ai.kr';
+  const baseUrl = publicSite;
 
   try {
     // 모든 카테고리의 기사 가져오기 (최근 30일)
@@ -27,13 +28,8 @@ export async function GET(
       .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
       .slice(0, 50); // 최근 50개만
 
-    const title = locale === 'ko'
-      ? 'AI 뉴스 데일리 — 뉴스가 되기 전에, 타임라인에서 먼저'
-      : 'AI News Daily — On the timeline, before it\'s news';
-
-    const description = locale === 'ko'
-      ? 'AI를 쓰는 사람이 알아야 할 소식을 Hacker News·arXiv·GitHub·주요 언론·유튜브에서 골라 소식 하나씩 전합니다. 매일 올라옵니다. 요약과 발행은 자동화 에이전트가 맡습니다.'
-      : 'Daily AI news curated from Hacker News, arXiv, GitHub, major publications, and YouTube. Summarized and published by an automated agent.';
+    const title = locale === 'ko' ? 'AI 뉴스 데일리' : 'AI News Daily';
+    const description = locale === 'ko' ? '재배포 권한을 확인한 기사만 제공합니다.' : 'Only stories cleared for syndication appear here.';
 
     const lastBuildDate = new Date().toUTCString();
 

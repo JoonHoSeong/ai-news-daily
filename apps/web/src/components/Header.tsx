@@ -6,7 +6,9 @@
 
 import { useTheme } from './ThemeProvider';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
+import { Suspense, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { desks } from '@ai-news/shared/news';
 import { Sun, Moon, Monitor, Mail, MessageSquare, Bot, Chrome } from 'lucide-react';
 
 interface HeaderProps {
@@ -16,10 +18,6 @@ interface HeaderProps {
 const navLinks = [
   { href: '/', label: { ko: '홈', en: 'Home' } },
   { href: '/breaking', label: { ko: '실시간', en: 'Live' } },
-  { href: '/c/AI_ML', label: { ko: 'AI/ML', en: 'AI/ML' } },
-  { href: '/c/POLICY', label: { ko: '정책', en: 'Policy' } },
-  { href: '/c/BUSINESS', label: { ko: '비즈니스', en: 'Business' } },
-  { href: '/c/INSIGHTS', label: { ko: '인사이트', en: 'Insights' } },
   { href: '/subscribe', label: { ko: '구독', en: 'Subscribe' } },
 ];
 
@@ -31,6 +29,7 @@ const distributionLinks = [
 ];
 
 export function Header({ locale }: HeaderProps) {
+  const [open, setOpen] = useState(false);
   const { theme, setTheme, resolvedTheme } = useTheme();
 
   return (
@@ -106,7 +105,8 @@ export function Header({ locale }: HeaderProps) {
           <button
             className="md:hidden p-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             aria-label="메뉴 열기"
-            aria-expanded="false"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
           >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -116,7 +116,7 @@ export function Header({ locale }: HeaderProps) {
       </nav>
 
       {/* Mobile Navigation Drawer */}
-      <div className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-sm" role="navigation" aria-label="Mobile navigation">
+      <div hidden={!open} onClick={() => setOpen(false)} className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-sm" role="navigation" aria-label="Mobile navigation">
         <div className="mx-auto max-w-7xl px-4 py-4 space-y-4">
           <div className="flex flex-wrap gap-2">
             {navLinks.map(link => (
@@ -149,6 +149,38 @@ export function Header({ locale }: HeaderProps) {
           </div>
         </div>
       </div>
+      <Suspense><Sections locale={locale} /></Suspense>
     </header>
+  );
+}
+function Sections({ locale }: HeaderProps) {
+  const params = useSearchParams();
+  const home = '/' + locale;
+  const active = usePathname() === home;
+  const desk = active && desks.find(d => d.id === params.get('desk'));
+  return (
+    <nav className="mx-auto max-w-7xl px-4" aria-label={locale === 'ko' ? '분야별 뉴스' : 'Sections'}>
+      <div className="flex flex-wrap gap-x-5 text-sm font-bold md:text-base">
+        <Link className="border-b-2 border-transparent py-2 aria-[current=page]:border-primary" href={home}
+          aria-current={active && !desk ? 'page' : undefined}>{locale === 'ko' ? '최신' : 'Latest'}</Link>
+        {desks.map(d => (
+          <Link key={d.id} href={home + '?desk=' + d.id} prefetch={false}
+            aria-current={desk === d ? 'page' : undefined}
+            className="border-b-2 border-transparent py-2 hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary">
+            {d[locale]}
+          </Link>
+        ))}
+      </div>
+      {desk && <div className="flex flex-wrap gap-x-5 border-t py-2 text-sm">
+        {[{ id: '', ko: '전체', en: 'All' }, ...desk.topics].map(t => (
+          <Link key={t.id} prefetch={false}
+            href={home + '?desk=' + desk.id + (t.id ? '&topic=' + t.id : '')}
+            aria-current={(params.get('topic') || '') === t.id ? 'page' : undefined}
+            className="py-1 text-muted-foreground hover:text-primary aria-[current=page]:font-bold aria-[current=page]:text-primary">
+            {t[locale]}
+          </Link>
+        ))}
+      </div>}
+    </nav>
   );
 }

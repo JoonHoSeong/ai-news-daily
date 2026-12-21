@@ -4,6 +4,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { getEnv } from '@ai-news/shared/config';
+import { articleLink } from '../../../shared/src/public-site';
 
 const prisma = new PrismaClient();
 
@@ -53,7 +54,7 @@ export class DiscordDistributor {
 
     return {
       title: article.titleKo,
-      url: `${getEnv().APP_URL}/ko/d/${article.slug}`,
+      url: articleLink(article.slug),
       description: article.summaryKo.replace(/<[^>]+>/g, '').slice(0, 200) + '...',
       color: 0x5865F2, // Discord blurple
       fields: [

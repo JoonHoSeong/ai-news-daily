@@ -6,7 +6,7 @@
 
 import { PrismaClient, SourcePlatform } from '@prisma/client';
 import { CollectionResult } from '../types';
-import { RawItemRepository, fetchArticleContent } from '../repositories/raw-item.repository';
+import { RawItemRepository } from '../repositories/raw-item.repository';
 
 const prisma = new PrismaClient();
 
@@ -49,7 +49,8 @@ export class HackerNewsCollector {
       // 1. 상위 스토리 ID 조회
       const topResponse = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
       if (!topResponse.ok) throw new Error(`HN API error: ${topResponse.status}`);
-      const allIds: number[] = await topResponse.json();
+      const allIds = await topResponse.json();
+      if (!Array.isArray(allIds) || !allIds.every(Number.isInteger)) throw new Error('Invalid HN story IDs');
 
       // 2. 상위 N개 병렬 조회 (청크 단위, rate limit 고려)
       const idsToCheck = allIds.slice(0, this.MAX_STORIES);
@@ -64,7 +65,9 @@ export class HackerNewsCollector {
         );
         for (const result of results) {
           if (result.status === 'fulfilled' && result.value) {
-            stories.push(result.value);
+            const item = result.value as Partial<HNItem>;
+            if (typeof item.id === 'number' && typeof item.type === 'string' &&
+                typeof item.by === 'string' && typeof item.time === 'number') stories.push(item as HNItem);
           }
         }
       }
@@ -116,18 +119,8 @@ export class HackerNewsCollector {
   private async saveRawItem(story: HNItem): Promise<{ isNew: boolean }> {
     const hnUrl = `https://news.ycombinator.com/item?id=${story.id}`;
 
-    // 원문 크롤링: HN 스토리에 외부 URL이 있으면 본문 추출
-    let content = story.text || story.title || '';
-    let sourceUrl = hnUrl;
-
-    if (story.url) {
-      sourceUrl = story.url;
-      const articleText = await fetchArticleContent(story.url);
-      if (articleText) {
-        content = `${story.title}\n\n${articleText}`;
-        console.log(`[HN] Crawled original article: ${story.url.slice(0, 60)} (${articleText.length} chars)`);
-      }
-    }
+    const sourceUrl = story.url || hnUrl;
+    const content = story.title || '';
 
     return this.repo.upsert({
       sourcePlatform: SourcePlatform.WEB,

@@ -65,7 +65,7 @@ export class ClusteringService {
     const clusters: Cluster[] = [];
     for (const group of groups.values()) {
       const groupItems = group.map(g => g.item);
-      const allKeywords = group.flatMap(g => g.keywords);
+      const allKeywords = group.flatMap(g => Array.from(g.keywords));
       const topicCounts = new Map<string, number>();
       for (const kw of allKeywords) {
         topicCounts.set(kw, (topicCounts.get(kw) || 0) + 1);
@@ -107,7 +107,7 @@ export class ClusteringService {
     return union === 0 ? 0 : intersection / union;
   }
 
-  private dominantTopic(group: Array<{ item: RawItem; keywords: string[] }>): string {
+  private dominantTopic(group: Array<{ item: RawItem; keywords: Set<string> }>): string {
     // 가장 긴 제목을 토픽으로 사용
     const longest = group.reduce((max, g) =>
       (g.item.title || '').length > (max.item.title || '').length ? g : max

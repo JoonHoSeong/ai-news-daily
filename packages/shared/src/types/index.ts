@@ -368,7 +368,7 @@ export const CATEGORY_CONFIGS: Record<Category, CategoryConfig> = {
 
   // POLICY 섹션
   POLICY: {
-    label: { ko: '정책/규제', en: 'Policy/Regulation' },
+    label: { ko: '정치·정책', en: 'Politics & Policy' },
     description: { ko: 'AI 규제, 법안, 정부 정책', en: 'AI regulation, legislation, government policy' },
     maxItems: 5,
     sourcePlatforms: ['WEB', 'RSS'],

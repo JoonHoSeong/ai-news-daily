@@ -1,3 +1,5 @@
+import { approvedSources } from '../../../shared/src/publication';
+import { topics, newsTags } from '../../../shared/src/news';
 // =============================================================================
 // AI News Daily - Processing Pipeline (실제 DB 연동 완성판)
 // =============================================================================
@@ -12,6 +14,11 @@ import { RawItemRepository } from '@ai-news/collector/repositories/raw-item.repo
 import { RawItem, Cluster, ProcessingResult } from '../types';
 
 const prisma = new PrismaClient();
+
+function newsTopic(item: RawItem) {
+  const data = item.rawData as { topic?: string } | null;
+  return item.sourcePlatform === 'RSS' ? topics.find(t => t.id === data?.topic) : undefined;
+}
 
 export class ProcessingPipeline {
   private dedupe: DeduplicationService;
@@ -33,8 +40,10 @@ export class ProcessingPipeline {
     const maxArticles = options.maxArticles || 10;
 
     try {
-      // 1. 미처리 원본 아이템 조회 (engagement 순)
-      const rawItems = await this.repo.findUnprocessed(400);
+      const rawItems = approvedSources.length ? await prisma.rawItem.findMany({
+        where: { status: 'PENDING', url: { in: approvedSources } },
+        orderBy: { publishedAt: 'desc' }, take: 400,
+      }) : [];
       console.log(`[Processor] Found ${rawItems.length} unprocessed items`);
 
       if (rawItems.length === 0) {
@@ -49,12 +58,34 @@ export class ProcessingPipeline {
 
       // 2. 중복 제거 (유사 제목/내용)
       const stage1Start = Date.now();
-      const uniqueItems = await this.dedupe.removeDuplicates(rawItems as RawItem[]);
+      const uniqueItems = await this.dedupe.removeDuplicates(rawItems.map(item => ({
+        ...item,
+        title: item.title ?? undefined,
+        authorName: item.authorName ?? undefined,
+        engagement: {
+          likes: item.engagementLikes,
+          retweets: item.engagementRetweets,
+          views: item.engagementViews,
+          comments: item.engagementComments,
+        },
+      })));
       await this.logStage('dedupe', rawItems.length, uniqueItems.length, Date.now() - stage1Start);
       console.log(`[Processor] After dedupe: ${uniqueItems.length} items`);
 
       // 3. 상위 N개만 클러스터링 (비용 절제)
-      const topItems = uniqueItems.slice(0, maxArticles * 5);
+      const seen = new Set<string>();
+      const candidates = uniqueItems.filter(item => {
+        const desk = (item.rawData as { desk?: string } | null)?.desk;
+        if (!desk || !newsTopic(item) || seen.has(desk)) return false;
+        seen.add(desk);
+        return true;
+      });
+      // Rotate desks so low-volume sections are not permanently outranked by breaking stories.
+      const offset = Math.floor(Date.now() / 60000) % Math.max(1, candidates.length);
+      const priority = [...candidates.slice(offset), ...candidates.slice(0, offset)]
+        .slice(0, Math.ceil(maxArticles * 0.75));
+      const topItems = [...priority, ...uniqueItems.filter(item => !priority.includes(item))]
+        .slice(0, maxArticles * 5);
 
       // 4. 클러스터링 (관련 글 그룹화)
       const stage2Start = Date.now();
@@ -64,13 +95,15 @@ export class ProcessingPipeline {
 
       // 5. 각 클러스터 → 기사 생성 (LLM 요약)
       const processedIds: string[] = [];
-      let articlesCreated = 0;
+      const articleIds: string[] = [];
+      clusters.sort((a, b) => Number(b.items.some(item => priority.includes(item))) -
+        Number(a.items.some(item => priority.includes(item))));
 
       for (const cluster of clusters.slice(0, maxArticles)) {
         try {
           const articleId = await this.processCluster(cluster);
           if (articleId) {
-            articlesCreated++;
+            articleIds.push(articleId);
             processedIds.push(...cluster.items.map(i => i.id));
           }
         } catch (e) {
@@ -85,7 +118,8 @@ export class ProcessingPipeline {
         success: true,
         inputCount: rawItems.length,
         clustersCount: clusters.length,
-        articlesCount: articlesCreated,
+        articlesCount: articleIds.length,
+        articleIds,
         durationMs: Date.now() - startTime,
       };
     } catch (error) {
@@ -133,27 +167,9 @@ export class ProcessingPipeline {
     const storyId = randomUUID();
     const now = new Date();
 
-    // STEP 2: 모든 스토리에서 항상 3명의 기자 병렬 생성 (차별화 핵심)
-    // - 사실만 기자: 중립 요약
-    // - 진보 기자: 사회적 형평/노동/기업 책임 관점
-    // - 보수 기자: 시장 자유/혁신/국가 경쟁력 관점
     const perspectiveSummaries: Array<{ perspective: Perspective; summary: typeof neutralSummary }> = [
       { perspective: 'NEUTRAL', summary: neutralSummary },
     ];
-
-    if (neutralSummary.politicalAngle && neutralSummary.controversyPoints && neutralSummary.controversyPoints.length > 0) {
-      console.log(`[Processor] 🎭 정치적 쟁점 감지! 진보/보수 관점 생성: ${neutralSummary.controversyPoints.join(' / ').slice(0, 80)}`);
-    } else {
-      console.log('[Processor] 🎭 분야별 3인 기자 병렬 생성 (사실만/진보/보수)');
-    }
-
-    const [progressive, conservative] = await Promise.all([
-      this.summarize.summarizeFromPerspective(cluster, 'PROGRESSIVE', neutralSummary),
-      this.summarize.summarizeFromPerspective(cluster, 'CONSERVATIVE', neutralSummary),
-    ]);
-
-    if (progressive) perspectiveSummaries.push({ perspective: 'PROGRESSIVE', summary: progressive });
-    if (conservative) perspectiveSummaries.push({ perspective: 'CONSERVATIVE', summary: conservative });
 
     // Engagement 집계 (모든 관점이 동일 소스 공유)
     const engagement = cluster.items.reduce(
@@ -169,6 +185,9 @@ export class ProcessingPipeline {
     // STEP 3: 각 관점마다 기사 저장 (같은 storyId, 시퀀스 공유 안 함)
     let firstArticleId: string | null = null;
 
+    const topic = newsTopic(primary);
+    const category = topic ? (primary.rawData as { category: Category }).category : neutralSummary.category;
+    const sectionTags = newsTags(topic?.id, neutralSummary.titleKo, category);
     for (const { perspective, summary } of perspectiveSummaries) {
       const sequence = await this.getNextSequence(now);
       const dateStr = now.toISOString().split('T')[0];
@@ -183,9 +202,9 @@ export class ProcessingPipeline {
           titleEn: summary.titleEn,
           summaryKo: summary.summaryKo,
           summaryEn: summary.summaryEn,
-          category: summary.category as Category,
-          section: this.categorization.determineSection(summary.category as Category),
-          tags: summary.tags,
+          category,
+          section: this.categorization.determineSection(category),
+          tags: [...summary.tags.filter(tag => !tag.startsWith('분야/')), ...sectionTags],
           sourceType: this.mapSourceType(primary.sourcePlatform),
           primarySourceUrl: primary.url,
           primarySourcePlatform: this.mapSourceType(primary.sourcePlatform),
@@ -200,7 +219,7 @@ export class ProcessingPipeline {
           storyId,
           perspective,
           generatedBy: `agent-${perspective.toLowerCase()}-v1.0.0`,
-          promptVersion: 'summarize-v4-perspective',
+          promptVersion: 'rights-reviewed-v1',
           factCheckRequired: true,
           humanReviewed: false,
           sources: {

@@ -119,7 +119,10 @@ export class GitHubTrendingCollector {
     }
 
     const data = await response.json();
-    return data.items || [];
+    if (!data || typeof data !== 'object' || !('items' in data) || !Array.isArray(data.items)) {
+      throw new Error('Invalid GitHub search response');
+    }
+    return data.items;
   }
 
   private isNotable(repo: GitHubRepo): boolean {

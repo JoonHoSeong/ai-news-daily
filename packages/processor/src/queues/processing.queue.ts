@@ -10,6 +10,7 @@ import { ProcessingPipeline } from '../pipeline/processor.pipeline';
 /** Redis 연결 옵션 (redis://user:pass@host:port 지원) */
 function getRedisConnection() {
   const env = getEnv();
+  if (!env.REDIS_URL) throw new Error('REDIS_URL is required for workers');
   const parsed = new URL(env.REDIS_URL);
   return {
     host: parsed.hostname,
@@ -23,18 +24,37 @@ export class ProcessingQueue {
   private queue: Queue;
   private worker: Worker;
 
-  constructor() {
+  constructor(onPublished?: (ids: string[]) => Promise<void>, onIndex?: () => Promise<void>) {
     const connection = getRedisConnection();
 
     this.queue = new Queue('processing', { connection });
     this.worker = new Worker(
       'processing',
       async (job: Job) => {
+        if (job.name === 'notify-index') return onIndex?.();
+        if (job.name === 'notify-slack') {
+          if (!onPublished) throw new Error('Slack handler unavailable');
+          await onPublished(job.data.articleIds);
+          return;
+        }
+
         const maxArticles = job.data?.maxArticles || 10;
         console.log(`[ProcessingQueue] ▶ 처리 시작 (최대 ${maxArticles}개 기사)`);
 
         const pipeline = new ProcessingPipeline();
         const result = await pipeline.run({ maxArticles });
+
+        if (!result.success) throw new Error(result.error || 'Processing failed');
+        if (onPublished && result.articleIds?.length) {
+          await this.queue.add('notify-slack', { articleIds: result.articleIds }, {
+            jobId: `slack-${result.articleIds[0]}`,
+            lifo: true,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 30000 },
+            removeOnComplete: 100,
+            removeOnFail: 50,
+          });
+        }
 
         console.log(
           `[ProcessingQueue] ✅ 처리 완료: ${result.articlesCount}개 기사 ` +
@@ -73,6 +93,10 @@ export class ProcessingQueue {
 
   /** 반복 처리 스케줄 등록 (15분마다) */
   async scheduleRecurring(): Promise<void> {
+    await this.queue.upsertJobScheduler('notify-index', { pattern: '12,42 * * * *' }, {
+      name: 'notify-index', opts: { attempts: 3, backoff: { type: 'exponential', delay: 30000 },
+        removeOnComplete: 10, removeOnFail: 5 },
+    });
     await this.queue.removeRepeatable('process-scheduled', { pattern: '*/15 * * * *' });
     await this.queue.add('process-scheduled', { maxArticles: 10 }, {
       repeat: { pattern: '*/15 * * * *' },

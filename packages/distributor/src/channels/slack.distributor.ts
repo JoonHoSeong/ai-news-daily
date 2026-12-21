@@ -1,8 +1,11 @@
+import { articleLink, publicSite } from '../../../shared/src/public-site';
+import { publicArticle } from '../../../shared/src/publication';
+import { articleTopic } from '../../../shared/src/news';
 // =============================================================================
 // AI News Daily - Slack Distributor
 // =============================================================================
 
-import { WebClient } from '@slack/web-api';
+import { WebClient, type KnownBlock } from '@slack/web-api';
 import { PrismaClient } from '@prisma/client';
 import { getEnv } from '@ai-news/shared/config';
 
@@ -10,7 +13,7 @@ const prisma = new PrismaClient();
 
 export class SlackDistributor {
   private client: WebClient;
-  private logRepo: any;
+  private logRepo: typeof prisma.distributionLog;
   private dailyChannel: string;
   private breakingChannel: string;
 
@@ -22,14 +25,37 @@ export class SlackDistributor {
     this.logRepo = prisma.distributionLog;
   }
 
+  async sendIndexUpdate(): Promise<void> {
+    const last = await this.logRepo.findFirst({
+      where: { channel: 'slack', targetId: this.dailyChannel, status: 'sent' },
+      orderBy: { createdAt: 'desc' }, select: { createdAt: true },
+    });
+    const since = new Date(Math.max(last?.createdAt.getTime() ?? 0, Date.now() - 30 * 60000));
+    const count = await prisma.rawItem.count({ where: {
+      sourcePlatform: 'RSS', sourceId: { startsWith: 'index:' }, createdAt: { gt: since },
+    } });
+    if (!count) return;
+    await this.postMessage(this.dailyChannel, [{
+      type: 'section', text: { type: 'mrkdwn', text: `새 뉴스 링크 ${count}건 · <${publicSite}/ko/breaking|실시간 뉴스 보기>` },
+    }], 'daily');
+  }
+
+  async sendPublished(ids: string[]): Promise<void> {
+    const articles = await prisma.article.findMany({
+      where: { ...publicArticle, id: { in: ids }, perspective: 'NEUTRAL' },
+      orderBy: { publishedAt: 'desc' },
+    });
+    if (articles.length) await this.sendDailyEdition(new Date(), articles);
+  }
+
   async sendDailyEdition(date: Date, articles: any[]): Promise<void> {
     const categorized = this.categorize(articles);
 
     // 헤더 블록
-    const blocks = [
+    const blocks: KnownBlock[] = [
       {
         type: 'header',
-        text: { type: 'plain_text', text: '📰 AI 뉴스 데일리', emoji: true },
+        text: { type: 'plain_text', text: 'AI 뉴스 데일리', emoji: true },
       },
       {
         type: 'context',
@@ -48,7 +74,7 @@ export class SlackDistributor {
         text: { type: 'mrkdwn', text: `*${config.label.ko}* (${items.length}건)` },
       });
 
-      for (const article of items.slice(0, 3)) { // 슬랙엔 상위 3개만
+      for (const article of items) {
         blocks.push(this.buildArticleBlock(article));
       }
 
@@ -58,15 +84,15 @@ export class SlackDistributor {
     // 푸터
     blocks.push({
       type: 'section',
-      text: { type: 'mrkdwn', text: `<${getEnv().APP_URL}/ko|전체 보기> · *이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다.*` },
+      text: { type: 'mrkdwn', text: `<${publicSite}/ko|전체 보기> · *이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다.*` },
     });
 
     await this.postMessage(this.dailyChannel, blocks, 'daily');
   }
 
   async sendBreaking(article: any): Promise<void> {
-    const blocks = [
-      { type: 'header', text: { type: 'plain_text', text: '🚨 속보', emoji: true } },
+    const blocks: KnownBlock[] = [
+      { type: 'header', text: { type: 'plain_text', text: '속보', emoji: true } },
       this.buildArticleBlock(article, true),
       { type: 'context', elements: [{ type: 'mrkdwn', text: '*이 페이지의 요약과 발행은 자동화 에이전트가 수행합니다.*' }] },
     ];
@@ -80,6 +106,7 @@ export class SlackDistributor {
     if (article.engagementRetweets) engagement.push(`↗ ${this.formatNumber(article.engagementRetweets)}`);
     if (article.engagementViews) engagement.push(`👁 ${this.formatNumber(article.engagementViews)}`);
 
+    const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const sourceText = article.primarySourceAuthor
       ? `@${article.primarySourceAuthor} · ${engagement.join(' · ')}`
       : engagement.join(' · ');
@@ -88,7 +115,7 @@ export class SlackDistributor {
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: `*<${getEnv().APP_URL}/ko/d/${article.slug}|${article.titleKo}>*\n${article.summaryKo.replace(/<[^>]+>/g, '').slice(0, 200)}...\n_${sourceText}_`,
+        text: `*<${articleLink(article.slug)}|${escape(article.titleKo).replace(/\|/g, ' ')}>*\n${escape(article.summaryKo.replace(/<[^>]+>/g, '').slice(0, 200))}...\n_${escape(sourceText)}_`,
       },
       accessory: article.ogImageUrl ? {
         type: 'image',
@@ -98,7 +125,7 @@ export class SlackDistributor {
     };
   }
 
-  private async postMessage(channel: string, blocks: any[], type: 'daily' | 'breaking'): Promise<void> {
+  private async postMessage(channel: string, blocks: KnownBlock[], type: 'daily' | 'breaking'): Promise<void> {
     try {
       const result = await this.client.chat.postMessage({
         channel,
@@ -115,7 +142,7 @@ export class SlackDistributor {
           status: 'sent',
           metadata: { ts: result.ts, type },
         },
-      });
+      }).catch(() => console.warn('[Slack] Sent, but distribution log write failed'));
     } catch (error) {
       await this.logRepo.create({
         data: {
@@ -138,14 +165,16 @@ export class SlackDistributor {
 
   private categorize(articles: any[]): Record<string, any[]> {
     const result: Record<string, any[]> = {};
-    for (const cat of ['TODAY', 'YOUTUBE', 'FEATURES', 'MARKETS', 'OTHER', 'BREAKING', 'INSIGHTS']) {
-      result[cat] = articles.filter(a => a.category === cat);
+    for (const article of articles) {
+      const key = articleTopic(article.tags ?? [])?.ko ?? article.category;
+      (result[key] ??= []).push(article);
     }
     return result;
   }
 
   private getCategoryConfig(category: string): { label: { ko: string; en: string } } {
     const configs: Record<string, { label: { ko: string; en: string } }> = {
+      POLICY: { label: { ko: '정치·정책', en: 'Politics & Policy' } },
       TODAY: { label: { ko: '오늘 소식', en: "Today's Stories" } },
       YOUTUBE: { label: { ko: '유튜브에서 화제', en: 'Trending on YouTube' } },
       FEATURES: { label: { ko: '특집', en: 'Features' } },

@@ -1,3 +1,5 @@
+import { publicArticle } from '@ai-news/shared/publication';
+import { topics, topicKeys, countryTerms } from '@ai-news/shared/news';
 // =============================================================================
 // AI News Daily - Article Data Fetching (실제 DB 연동)
 // =============================================================================
@@ -106,7 +108,7 @@ export async function getArticlesByCategory(category: Category, locale: 'ko' | '
   const articles = await prisma.article.findMany({
     where: {
       category,
-      status: 'PUBLISHED',
+      ...publicArticle,
       // 목록에서는 중립 관점만 (레거시는 default NEUTRAL)
       perspective: 'NEUTRAL',
     },
@@ -120,7 +122,7 @@ export async function getArticlesByCategory(category: Category, locale: 'ko' | '
   const counts = storyIds.length > 0
     ? await prisma.article.groupBy({
         by: ['storyId'],
-        where: { storyId: { in: storyIds } },
+        where: { ...publicArticle, storyId: { in: storyIds } },
         _count: { _all: true },
       })
     : [];
@@ -139,7 +141,7 @@ export async function getArticleBySlug(locale: 'ko' | 'en', date: string, sequen
   const slug = `${date}/${sequence}`;
 
   const article = await prisma.article.findUnique({
-    where: { slug },
+    where: { slug, ...publicArticle },
     include: {
       sources: { orderBy: { sortOrder: 'asc' } },
       reactions: { orderBy: { sortOrder: 'asc' } },
@@ -158,7 +160,7 @@ export async function getStoryPerspectives(storyId: string | undefined): Promise
   if (!storyId) return [];
 
   const articles = await prisma.article.findMany({
-    where: { storyId },
+    where: { storyId, ...publicArticle },
     include: {
       sources: { orderBy: { sortOrder: 'asc' } },
       reactions: { orderBy: { sortOrder: 'asc' } },
@@ -180,7 +182,7 @@ export async function getSameDayArticles(locale: 'ko' | 'en', date: string, sequ
   const articles = await prisma.article.findMany({
     where: {
       slug: { startsWith: `${date}/` },
-      status: 'PUBLISHED',
+      ...publicArticle,
       NOT: { slug: `${date}/${sequence}` },
       // 같은 스토리의 관점 기사 제외 (목록 cleanliness)
       perspective: 'NEUTRAL',
@@ -203,12 +205,12 @@ export async function getSameDayArticles(locale: 'ko' | 'en', date: string, sequ
 export async function getPrevNextArticles(locale: 'ko' | 'en', date: string, sequence: number): Promise<{ prev: ArticleSummary | undefined; next: ArticleSummary | undefined }> {
   const [prev, next] = await Promise.all([
     prisma.article.findFirst({
-      where: { slug: { startsWith: `${date}/` }, sequence: { lt: sequence } },
+      where: { ...publicArticle, slug: { startsWith: `${date}/` }, sequence: { lt: sequence } },
       orderBy: { sequence: 'desc' },
       include: { sources: true, reactions: true, relatedArticles: true },
     }),
     prisma.article.findFirst({
-      where: { slug: { startsWith: `${date}/` }, sequence: { gt: sequence } },
+      where: { ...publicArticle, slug: { startsWith: `${date}/` }, sequence: { gt: sequence } },
       orderBy: { sequence: 'asc' },
       include: { sources: true, reactions: true, relatedArticles: true },
     }),
@@ -233,21 +235,31 @@ export async function getRecentArticles(
   locale: 'ko' | 'en',
   page: number = 1,
   pageSize: number = 50,
-  category?: Category
+  category?: Category,
+  selected?: typeof topics
 ): Promise<{ articles: ArticleSummary[]; total: number; page: number; totalPages: number }> {
   const safePage = Math.max(1, page);
   const safePageSize = Math.min(100, Math.max(10, pageSize));
+  const countries = Object.entries(countryTerms)
+    .filter(([id]) => selected?.some(t => t.id === id))
+    .flatMap(([, terms]) => terms);
   const where = {
-    status: 'PUBLISHED' as const,
+    ...publicArticle,
     perspective: 'NEUTRAL' as const,
     ...(category ? { category } : {}),
+    ...(selected && { OR: [
+      { tags: { hasSome: selected.flatMap(topicKeys) } },
+      ...countries.map(term => ({ titleKo: { contains: term } })),
+      { category: { in: selected.flatMap(t => t.categories) },
+        NOT: { tags: { hasSome: topics.flatMap(topicKeys) } } },
+    ] }),
   };
 
   const [articles, total] = await Promise.all([
     prisma.article.findMany({
       where,
       // 목록 화면은 가벼운 조회 (sources/reactions/relatedArticles 불필요)
-      orderBy: [{ publishedAt: 'desc' }],
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       skip: (safePage - 1) * safePageSize,
       take: safePageSize,
     }),
@@ -261,7 +273,7 @@ export async function getRecentArticles(
   const counts = storyIds.length > 0
     ? await prisma.article.groupBy({
         by: ['storyId'],
-        where: { storyId: { in: storyIds } },
+        where: { ...publicArticle, storyId: { in: storyIds } },
         _count: { _all: true },
       })
     : [];

@@ -1,0 +1,13 @@
+.env*
+**/.env*
+.neon
+**/.neon
+**/.aws
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/*.log
+logs
+*.tsbuildinfo
+**/*.tsbuildinfo

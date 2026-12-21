@@ -14,6 +14,11 @@ import { RawItemRepository } from '../repositories/raw-item.repository';
 
 const prisma = new PrismaClient();
 
+function youtubeItems<T>(data: unknown): T[] {
+  if (!data || typeof data !== 'object' || !('items' in data) || !Array.isArray(data.items)) return [];
+  return data.items;
+}
+
 // 2026-12 API 검증 완료된 채널 ID (채널명 = API 응답 기준)
 // 원칙: 공식 연구소 + 주류 방송사 공식 뉴스 채널만 (개인 정치 성향 채널 제외)
 const TARGET_CHANNELS: Array<{ id: string; name: string; locale: 'en' | 'ko' }> = [
@@ -196,7 +201,7 @@ export class YouTubeCollector {
         }
 
         const searchData = await searchRes.json();
-        const items: Array<{ id: { videoId: string }; snippet: any }> = searchData.items || [];
+        const items = youtubeItems<{ id: { videoId: string }; snippet: YouTubeVideo['snippet'] }>(searchData);
 
         const newIds = items
           .map(i => i.id.videoId)
@@ -248,7 +253,7 @@ export class YouTubeCollector {
       );
       if (!res.ok) return statsMap;
       const data = await res.json();
-      for (const v of data.items || []) {
+      for (const v of youtubeItems<YouTubeVideo & { contentDetails?: { duration?: string } }>(data)) {
         statsMap.set(v.id, { ...v.statistics, duration: v.contentDetails?.duration });
       }
     } catch (error) {
@@ -284,7 +289,7 @@ export class YouTubeCollector {
 
       const playlistData = await playlistRes.json();
       const playlistItems: Array<{ snippet: { title: string; description: string; publishedAt: string; channelId: string; channelTitle: string; thumbnails: Record<string, { url: string; width: number; height: number }>; resourceId: { videoId: string } } }> =
-        playlistData.items || [];
+        youtubeItems(playlistData);
 
       if (playlistItems.length === 0) return [];
 

@@ -4,9 +4,9 @@
 
 'use client';
 
+import { desks, topicKeys, countryTerms } from '@ai-news/shared/news';
 import { useState, useEffect } from 'react';
-import { ArticleSummary, Category, Perspective, PERSPECTIVE_LABELS } from '@ai-news/shared/types';
-import { CATEGORY_CONFIGS } from '@ai-news/shared/types';
+import { ArticleSummary, Perspective, PERSPECTIVE_LABELS } from '@ai-news/shared/types';
 import { formatTimeAgo, formatNumber } from '@/lib/utils';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -38,7 +38,12 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
     setShareUrl(window.location.href);
   }, []);
 
-  const config = article.category ? CATEGORY_CONFIGS[article.category] : null;
+  const assigned = article.tags.filter(t => t.startsWith('분야/'));
+  const sections = desks.flatMap(d => d.topics.filter(t =>
+    topicKeys(t).some(key => assigned.includes(key)) ||
+    (!assigned.length && t.categories.includes(article.category)) ||
+    Object.entries(countryTerms).some(([id, terms]) => t.id === id && terms.some(term => article.titleKo.includes(term)))
+  ).map(t => ({ desk: d.id, topic: t })));
   const timeAgo = formatTimeAgo(article.publishedAt, locale);
 
   const engagementParts = [
@@ -127,12 +132,14 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
         </div>
       )}
 
-      {/* Category Badge */}
-      {config && (
-        <span className="inline-block px-3 py-1 text-sm font-medium bg-primary/10 text-primary rounded-full">
-          {config.label[locale]}
-        </span>
-      )}
+      <nav className="flex flex-wrap gap-2" aria-label={locale === 'ko' ? '관련 분야' : 'Related sections'}>
+        {sections.map(({ desk, topic }) => (
+          <Link key={topic.id} prefetch={false} href={`/${locale}?desk=${desk}&topic=${topic.id}`}
+            className="inline-block rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary hover:underline">
+            {topic[locale]}
+          </Link>
+        ))}
+      </nav>
 
       {/* Title */}
       <header className="space-y-4">
@@ -149,7 +156,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
           {sourceText && <span>{sourceText}</span>}
           {article.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {article.tags.slice(0, 5).map(tag => (
+              {article.tags.filter(tag => !tag.startsWith('분야/')).slice(0, 5).map(tag => (
                 <span key={tag} className="px-2 py-0.5 text-xs bg-muted rounded text-muted-foreground">
                   {tag}
                 </span>

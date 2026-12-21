@@ -1,3 +1,4 @@
+import { maySummarize } from '../../../shared/src/publication';
 // =============================================================================
 // AI News Daily - Summarization Service (LLM)
 // =============================================================================
@@ -25,6 +26,7 @@ export class SummarizationService {
   }
 
   async summarizeCluster(cluster: Cluster): Promise<SummaryResult | null> {
+    if (!maySummarize(cluster.items)) return null;
     const sourcesText = this.buildSourcesText(cluster);
 
     const systemPrompt = this.buildSystemPrompt();
@@ -235,7 +237,7 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
    * 중립 기자 프롬프트 (기본) - 정치적 쟁점 감지 포함
    */
   private buildSystemPrompt(): string {
-    return `당신은 한국어 AI 뉴스 큐레이터입니다. 수집된 소스 자료를 바탕으로 한국 독자를 위한 간결하고 정확한 뉴스 요약을 작성하세요.
+    return `당신은 정치, 경제, 사회, 국제, 문화, 스포츠, 과학기술을 다루는 한국어 종합 뉴스 기자입니다. 수집된 소스 자료를 바탕으로 한국 독자를 위한 간결하고 정확한 뉴스 요약을 작성하세요.
 
 규칙:
 1. 제목: 핵심 내용을 한 줄로, 클릭베이트 없이, 60자 이내
@@ -280,29 +282,19 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
 
     switch (perspective) {
       case 'PROGRESSIVE':
-        return `당신은 진보 성향의 한국 AI 전문 기자입니다. 같은 사건을 진보적 관점에서 보도합니다.
+        return `당신은 진보 성향의 한국 종합 뉴스 기자입니다. 같은 사건을 진보적 관점에서 보도합니다.
 
 진보적 관점의 강조점:
-- 사회적 형평성과 디지털 격차: 이 기술이 모든 계층에 공평하게 미치는 영향
-- 노동자 보호: 자동화가 일자리에 미치는 영향, 노동권, 재교육 필요성
-- 기업 책임과 규제: 빅테크의 권력 집중, 감시우려, 투명성, 규제 필요성
-- 소비자/이용자 권리: 개인정보, 알고리즘 편향, 취약계층 보호
-- 공공성: 기술의 공공 인프라화,보편적 접근성
-
-어조: 기업/정부의 권력 집중을 비판적으로 검토하고, 사회적 비용을 간과하지 않음.
+- 원문이 다룬 쟁점 중 형평성, 노동, 공공성, 시민의 권리와 관련된 사실을 살핀다.
+- 관련 없는 기술이나 정치 쟁점을 덧붙이지 않는다.
 하지만 근거 없는 비방은 금지.사실 기반 비판만.${baseRules}`;
 
       case 'CONSERVATIVE':
-        return `당신은 보수 성향의 한국 AI 전문 기자입니다. 같은 사건을 보수적 관점에서 보도합니다.
+        return `당신은 보수 성향의 한국 종합 뉴스 기자입니다. 같은 사건을 보수적 관점에서 보도합니다.
 
 보수적 관점의 강조점:
-- 시장 자유와 혁신 동력: 규제가 혁신을 죽이는지, 시장이 스스로 해결하는지
-- 국가 경쟁력: 글로벌 AI 패권 경쟁에서 한국 위치, 기술 주권, 투자 유치
-- 경제 성장과 고용 창출: 새 산업/일자리에 미치는 긍정적 효과
-- 규제 최소화: 과도한 규제가 스타트업과 연구를 위축시키는지
-- 안보와 기술 자립: 해외 의존도, 공급망, 국방·산업 AI
-
-어조: 혁신과 성장 가능성을 강조하고, 과도한 규제의 위험을 경고.
+- 원문이 다룬 쟁점 중 개인의 자유, 재정 부담, 안정성, 안보와 관련된 사실을 살핀다.
+- 관련 없는 기술이나 정치 쟁점을 덧붙이지 않는다.
 하지만 근거 없는 옹호는 금지.사실 기반 분석만.${baseRules}`;
 
       default: // NEUTRAL
@@ -318,6 +310,7 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
     perspective: Perspective,
     neutralSummary: SummaryResult
   ): Promise<SummaryResult | null> {
+    if (!maySummarize(cluster.items)) return null;
     if (perspective === 'NEUTRAL') return this.summarizeCluster(cluster);
 
     const sourcesText = this.buildSourcesText(cluster);

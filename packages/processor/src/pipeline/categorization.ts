@@ -28,7 +28,7 @@ export class CategorizationService {
   extractCategoryHints(keywords: string[]): Partial<Record<Category, number>> {
     const hints: Partial<Record<Category, number>> = {};
 
-    const categoryKeywords: Record<Category, string[]> = {
+    const categoryKeywords: Partial<Record<Category, string[]>> = {
       TODAY: ['openai', 'anthropic', 'google', 'meta', 'xai', 'release', 'launch'],
       YOUTUBE: ['youtube', 'video', 'channel', 'subscriber', 'view'],
       FEATURES: ['analysis', 'deep dive', 'investigation', 'exclusive'],
@@ -38,10 +38,10 @@ export class CategorizationService {
       INSIGHTS: ['insight', 'opinion', 'perspective', 'analysis'],
     };
 
-    for (const [category, keywords] of Object.entries(categoryKeywords)) {
+    for (const [category, terms] of Object.entries(categoryKeywords)) {
       let score = 0;
       for (const keyword of keywords) {
-        if (keywords.some(k => k.toLowerCase().includes(keyword))) {
+        if (terms.some(term => keyword.toLowerCase().includes(term))) {
           score++;
         }
       }
