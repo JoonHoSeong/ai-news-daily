@@ -22,6 +22,39 @@ interface ArticleDetailProps {
   locale: 'ko' | 'en';
 }
 
+function formatArticleSummary(html: string): string {
+  const cleaned = html.replace(/\s*\[\d+\]/g, '').trim();
+  if (!cleaned) return '';
+  const pCount = (cleaned.match(/<p[\s>]/gi) || []).length;
+  if (pCount >= 2) return cleaned;
+
+  // Unwrap a single outer <p>...</p> if present
+  const unwrapped = cleaned.replace(/^<p[^>]*>([\s\S]*)<\/p>$/i, '$1').trim();
+  // Split into sentences only outside open <strong>...</strong> tags
+  const parts = unwrapped.split(/(?<=[.!?])\s+/);
+  const sentences: string[] = [];
+  let buffer = '';
+  let strongDepth = 0;
+  for (const part of parts) {
+    buffer = buffer ? `${buffer} ${part}` : part;
+    strongDepth += (part.match(/<strong\b/gi) || []).length;
+    strongDepth -= (part.match(/<\/strong>/gi) || []).length;
+    if (strongDepth <= 0) {
+      sentences.push(buffer.trim());
+      buffer = '';
+      strongDepth = 0;
+    }
+  }
+  if (buffer.trim()) sentences.push(buffer.trim());
+  if (sentences.length <= 2) return `<p>${unwrapped}</p>`;
+
+  const paragraphs: string[] = [];
+  for (let i = 0; i < sentences.length; i += 2) {
+    paragraphs.push(`<p>${sentences.slice(i, i + 2).join(' ')}</p>`);
+  }
+  return paragraphs.join('');
+}
+
 export function ArticleDetail({ article: initialArticle, perspectives = [], sameDayArticles, previousArticle, nextArticle, locale }: ArticleDetailProps) {
   // 다중 관점 상태: 현재 선택된 관점의 기사 (기본은 전달받은 기사)
   const [activeArticle, setActiveArticle] = useState<ArticleSummary>(initialArticle);
@@ -181,7 +214,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
       )}
 
       {/* Summary/Content */}
-      <div className="prose prose-lg prose-primary dark:prose-invert max-w-none space-y-6" dangerouslySetInnerHTML={{ __html: article.summaryKo }} />
+      <div className="prose prose-lg prose-primary dark:prose-invert max-w-none space-y-4 leading-relaxed" dangerouslySetInnerHTML={{ __html: formatArticleSummary(article.summaryKo) }} />
 
       {/* Sources */}
       {article.sources && article.sources.length > 0 && (
@@ -273,7 +306,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
                 <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors mb-2">
                   {other.titleKo}
                 </h3>
-                <p className="text-sm text-muted-foreground line-clamp-2">{other.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+                <p className="text-sm text-muted-foreground line-clamp-2">{other.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <time dateTime={other.publishedAt.toISOString()}>{formatTimeAgo(other.publishedAt, locale)}</time>
                 </div>

@@ -63,7 +63,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
           <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
             <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
           </h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+          <p className="text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <time dateTime={article.publishedAt.toISOString()}>{timeAgo}</time>
             {sourceText && <span className="truncate">{sourceText}</span>}
@@ -87,7 +87,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
             <h3 className="font-semibold line-clamp-2 group-hover:text-primary transition-colors">
               <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {article.tags.filter(tag => !tag.startsWith('분야/')).slice(0, 3).map(tag => (
                 <span key={tag} className="px-2 py-0.5 bg-muted rounded">{tag}</span>
@@ -123,7 +123,7 @@ export function ArticleCard({ article, variant = 'default', showCategory = true,
       <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors mb-2">
         <a href={`/${locale}/d/${article.slug}`}>{article.titleKo}</a>
       </h3>
-      <p className="text-muted-foreground line-clamp-3 mb-3">{article.summaryKo?.replace(/<[^>]+>/g, '')}</p>
+      <p className="text-muted-foreground line-clamp-3 mb-3">{article.summaryKo?.replace(/<[^>]+>/g, '').replace(/\s*\[\d+\]/g, '')}</p>
 
       {article.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-3">

@@ -241,8 +241,8 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
 
 규칙:
 1. 제목: 핵심 내용을 한 줄로, 클릭베이트 없이, 60자 이내
-2. 요약: 3-5문장, 사실 위주, 수치/날짜/이름/회사명 반드시 명시
-3. 출처: 모든 주장에 원문 링크 인덱스([0], [1] 등) 병기
+2. 요약: 3-5문장, 사실 위주, 수치/날짜/이름/회사명 반드시 명시. 반드시 2-3개의 짧은 문단(<p>...</p>)으로 나누고, 각 문단은 1-2문장으로 간결하게 작성하며 핵심 수치·키워드는 <strong>으로 강조하세요
+3. 출처 번호 금지: 본문에 [0], [1] 같은 출처 번호를 넣지 마세요 (출처는 하단에 별도 표시됨)
 4. 카테고리: TODAY/YOUTUBE/FEATURES/MARKETS/OTHER/BREAKING/INSIGHTS/AI_ML/SEMICONDUCTOR/ROBOTICS/STARTUP/BIGTECH/SECURITY/BIO_HEALTH/FINTECH/GAMING/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/GENERAL_TECH/SCIENCE/BUSINESS/STARTUP/GENERAL/SEMICONDUCTOR/ROBOTICS/AI_ML/BIGTECH/SECURITY/POLICY/SPACE/ENERGY/QUANTUM/DEVELOPER/BIO_HEALTH/FINTECH/GAMING/POLICY/QUANTUM 중 하나
 5. 태그: 핵심 키워드 3-5개 (영문/한글 혼용 가능)
 6. 편향 금지: 특정 기업/인물 찬양/비방 금지, 중립적 어조
@@ -273,11 +273,11 @@ JSON만 반환: {"titleKo": "...", "summaryKo": "..."}`,
     const baseRules = `
 공통 규칙 (모든 관점):
 - 제공된 사실만 사용. 절대 사실을 조작하거나 과장하지 말 것
-- 모든 주장에 출처 인덱스([0], [1] 등) 병기
+- 본문에 [0], [1] 같은 출처 번호를 넣지 마세요 (출처는 하단에 별도 표시됨)
 - 불확실한 내용은 "~할 것으로 보인다" 등 헤지 표현 사용
 - 순수 한국어만 사용
 - 출력: JSON만 반환 (titleKo, summaryKo, tags만)
-- summaryKo는 HTML 허용: <p>, <strong>
+- summaryKo는 반드시 2~3개의 짧은 문단(<p>...</p>)으로 나누고, 각 문단은 1~2문장으로 간결하게 작성하며 핵심 수치·키워드는 <strong>으로 강조하세요
 - 분량: 3-5문장`;
 
     switch (perspective) {
@@ -414,12 +414,13 @@ ${sourcesText}`;
   }
 
   private sanitizeSummary(html: string): string {
-    // 허용된 태그만 통과: p, strong, em, a, br
+    // 허용된 태그만 통과: p, strong, em, a, br + 본문 출처 번호([0], [1]) 제거
     return html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
       .replace(/on\w+="[^"]*"/gi, '')
       .replace(/on\w+='[^']*'/gi, '')
-      .replace(/javascript:/gi, '');
+      .replace(/javascript:/gi, '')
+      .replace(/\s*\[\d+\]/g, '');
   }
 }
