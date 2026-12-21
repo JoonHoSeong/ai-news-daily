@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { publicSite } from '@ai-news/shared/public-site';
 // =============================================================================
 // AI News Daily - Article Detail Page
 // =============================================================================
@@ -22,6 +23,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description: article.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 160),
+    alternates: {
+      canonical: `/${params.locale}/d/${params.date}/${params.sequence}`,
+      languages: {
+        ko: `/ko/d/${params.date}/${params.sequence}`,
+        en: `/en/d/${params.date}/${params.sequence}`,
+      },
+    },
     openGraph: {
       title,
       description: article.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 160),
@@ -79,15 +87,41 @@ export default async function ArticlePage({ params }: PageProps) {
 
   // 같은 스토리의 모든 관점 조회 (다중 관점 보도)
   const perspectives = await getStoryPerspectives(article.storyId);
+  const articleTitle = locale === 'en' ? (article.titleEn || article.titleKo) : article.titleKo;
+  const articleDesc = (locale === 'en' ? (article.summaryEn || article.summaryKo) : article.summaryKo)
+    ?.replace(/<[^>]+>/g, '')
+    .replace(/\s*\[\d+\]/g, '')
+    .slice(0, 200);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: articleTitle,
+    description: articleDesc,
+    datePublished: article.publishedAt.toISOString(),
+    dateModified: article.updatedAt.toISOString(),
+    mainEntityOfPage: `${publicSite}/${locale}/d/${date}/${sequence}`,
+    inLanguage: locale,
+    publisher: {
+      '@type': 'Organization',
+      name: locale === 'en' ? 'AI News Daily' : 'AI 뉴스 데일리',
+      url: publicSite,
+    },
+  };
 
   return (
-    <ArticleDetail
-      article={article}
-      perspectives={perspectives}
-      sameDayArticles={sameDayArticles}
-      previousArticle={prev}
-      nextArticle={next}
-      locale={locale}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <ArticleDetail
+        article={article}
+        perspectives={perspectives}
+        sameDayArticles={sameDayArticles}
+        previousArticle={prev}
+        nextArticle={next}
+        locale={locale}
+      />
+    </>
   );
 }
