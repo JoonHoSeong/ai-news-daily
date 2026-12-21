@@ -2,7 +2,7 @@ import { articleTopic, classifyNews, desks, newsTags, topics } from '../../packa
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexRow } from '../../packages/collector/src/collectors/newspaper-rss.collector';
-import { SlackDistributor } from '../../packages/distributor/src/channels/slack.distributor';
+import { buildIndexBlocks, SlackDistributor } from '../../packages/distributor/src/channels/slack.distributor';
 
 import { maySummarize, publisherSummary } from '../../packages/shared/src/publication';
 import { articleLink } from '../../packages/shared/src/public-site';
@@ -73,4 +73,29 @@ test('Japan and China coverage overlaps region, politics and economy', () => {
   const both = newsTags('international', '일본과 중국, 정상회담 개최', 'GENERAL');
   assert.ok(both.includes('분야/중국') && both.includes('분야/일본'));
   assert.equal(classifyNews('politics', '체육회장 선거'), 'sports');
+});
+
+test('buildIndexBlocks groups links by desk, caps samples at 3, and uses publicSite', () => {
+  const items = [
+    { title: '국회 본회의 표결', authorName: '연합뉴스', url: 'https://news.google.com/rss/articles/p1', rawData: { desk: 'politics', topic: 'assembly' } },
+    { title: '국회 본회의 표결', authorName: '뉴스1', url: 'https://news.google.com/rss/articles/p1dup', rawData: { desk: 'politics', topic: 'assembly' } },
+    { title: '정부 예산안 발표', authorName: '경향신문', url: 'https://news.google.com/rss/articles/p2', rawData: { desk: 'politics', topic: 'policy' } },
+    { title: '대통령실 브리핑', authorName: '한겨레', url: 'https://news.google.com/rss/articles/p3', rawData: { desk: 'politics', topic: 'government' } },
+    { title: '여야 원내대표 회동', authorName: '조선일보', url: 'https://news.google.com/rss/articles/p4', rawData: { desk: 'politics', topic: 'assembly' } },
+    { title: '코스피 상승 마감', authorName: '매일경제', url: 'https://news.google.com/rss/articles/e1', rawData: { desk: 'economy', topic: 'market' } },
+    { title: '새 AI 모델 공개', authorName: 'IT조선', url: 'https://news.google.com/rss/articles/t1', rawData: { desk: 'it', topic: 'ai' } },
+  ];
+  const blocks = buildIndexBlocks(items, 7, new Date('2026-12-21T02:30:00Z'));
+  const serialized = JSON.stringify(blocks);
+  assert.match(serialized, /https:\/\/news\.slothprogrammer\.cloud\/ko\?desk=politics\|정치/);
+  assert.match(serialized, /https:\/\/news\.slothprogrammer\.cloud\/ko\?desk=economy\|경제/);
+  assert.match(serialized, /https:\/\/news\.slothprogrammer\.cloud\/ko\?desk=tech\|IT·과학/);
+  assert.match(serialized, /https:\/\/news\.slothprogrammer\.cloud\/ko\/breaking\|전체 실시간 뉴스 보기 \(7건\)/);
+  assert.ok(!serialized.includes('localhost:3000'));
+
+  const politicsBlock = blocks.find(b => b.type === 'section' && 'text' in b && b.text?.text?.includes('desk=politics'));
+  assert.ok(politicsBlock && 'text' in politicsBlock && politicsBlock.text?.text);
+  const bulletCount = (politicsBlock.text.text.match(/^• /gm) ?? []).length;
+  assert.equal(bulletCount, 3);
+  assert.ok(politicsBlock.text.text.includes('(5건)'));
 });

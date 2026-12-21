@@ -1,6 +1,6 @@
 import { articleLink, publicSite } from '../../../shared/src/public-site';
 import { publicArticle } from '../../../shared/src/publication';
-import { articleTopic } from '../../../shared/src/news';
+import { articleTopic, desks } from '../../../shared/src/news';
 // =============================================================================
 // AI News Daily - Slack Distributor
 // =============================================================================
@@ -10,6 +10,98 @@ import { PrismaClient } from '@prisma/client';
 import { getEnv } from '@ai-news/shared/config';
 
 const prisma = new PrismaClient();
+
+export type IndexNoticeItem = {
+  title: string | null;
+  authorName: string | null;
+  url: string;
+  rawData: unknown;
+};
+
+const escapeSlack = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\|/g, ' ');
+
+export function buildIndexBlocks(items: IndexNoticeItem[], total: number, now = new Date()): KnownBlock[] {
+  const grouped = new Map<string, IndexNoticeItem[]>();
+  const fallbackDesk = desks[desks.length - 1];
+
+  for (const item of items) {
+    if (!item.title) continue;
+    const raw = item.rawData as { topic?: string; desk?: string } | null;
+    const desk =
+      desks.find(d => d.topics.some(t => t.id === raw?.topic)) ??
+      desks.find(d => d.id === raw?.desk) ??
+      fallbackDesk;
+    const list = grouped.get(desk.id) ?? [];
+    list.push(item);
+    grouped.set(desk.id, list);
+  }
+
+  const timestamp = now.toLocaleString('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const blocks: KnownBlock[] = [
+    {
+      type: 'header',
+      text: { type: 'plain_text', text: `AI 뉴스 데일리 · 실시간 뉴스 (${total}건)`, emoji: true },
+    },
+    {
+      type: 'context',
+      elements: [{ type: 'mrkdwn', text: `${timestamp} · 분야별 새 원문 링크` }],
+    },
+    { type: 'divider' },
+  ];
+
+  for (const desk of desks) {
+    const deskItems = grouped.get(desk.id);
+    if (!deskItems?.length) continue;
+
+    const seen = new Set<string>();
+    const samples: IndexNoticeItem[] = [];
+    for (const item of deskItems) {
+      const key = (item.title ?? '').trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      samples.push(item);
+      if (samples.length >= 3) break;
+    }
+
+    const lines = samples.map(item => {
+      const rawTitle = (item.title ?? '').trim();
+      const truncated = rawTitle.length > 80 ? rawTitle.slice(0, 80) + '…' : rawTitle;
+      const source = item.authorName?.trim();
+      const suffix = source ? ` _— ${escapeSlack(source)}_` : '';
+      return `• <${item.url}|${escapeSlack(truncated)}>${suffix}`;
+    });
+
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: `*<${publicSite}/ko?desk=${desk.id}|${desk.ko}>* (${deskItems.length}건)\n${lines.join('\n')}`,
+      },
+    });
+  }
+
+  blocks.push(
+    { type: 'divider' },
+    {
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: `<${publicSite}/ko/breaking|전체 실시간 뉴스 보기 (${total}건)> · 기사의 권리는 각 언론사에 있습니다.`,
+      },
+    },
+  );
+
+  return blocks;
+}
 
 export class SlackDistributor {
   private client: WebClient;
@@ -25,19 +117,31 @@ export class SlackDistributor {
     this.logRepo = prisma.distributionLog;
   }
 
-  async sendIndexUpdate(): Promise<void> {
-    const last = await this.logRepo.findFirst({
-      where: { channel: 'slack', targetId: this.dailyChannel, status: 'sent' },
-      orderBy: { createdAt: 'desc' }, select: { createdAt: true },
-    });
-    const since = new Date(Math.max(last?.createdAt.getTime() ?? 0, Date.now() - 30 * 60000));
-    const count = await prisma.rawItem.count({ where: {
-      sourcePlatform: 'RSS', sourceId: { startsWith: 'index:' }, createdAt: { gt: since },
-    } });
+  async sendIndexUpdate(windowMinutes?: number): Promise<void> {
+    let since: Date;
+    if (typeof windowMinutes === 'number') {
+      since = new Date(Date.now() - windowMinutes * 60000);
+    } else {
+      const last = await this.logRepo.findFirst({
+        where: { channel: 'slack', targetId: this.dailyChannel, status: 'sent' },
+        orderBy: { createdAt: 'desc' }, select: { createdAt: true },
+      });
+      since = new Date(Math.max(last?.createdAt.getTime() ?? 0, Date.now() - 30 * 60000));
+    }
+    const where = {
+      sourcePlatform: 'RSS' as const, sourceId: { startsWith: 'index:' }, createdAt: { gt: since },
+    };
+    const [count, items] = await Promise.all([
+      prisma.rawItem.count({ where }),
+      prisma.rawItem.findMany({
+        where,
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take: 300,
+        select: { title: true, authorName: true, url: true, rawData: true },
+      }),
+    ]);
     if (!count) return;
-    await this.postMessage(this.dailyChannel, [{
-      type: 'section', text: { type: 'mrkdwn', text: `새 뉴스 링크 ${count}건 · <${publicSite}/ko/breaking|실시간 뉴스 보기>` },
-    }], 'daily');
+    await this.postMessage(this.dailyChannel, buildIndexBlocks(items, count), 'daily');
   }
 
   async sendPublished(ids: string[]): Promise<void> {
