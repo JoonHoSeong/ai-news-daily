@@ -72,7 +72,7 @@ const nextConfig = {
         source: '/sitemap.xml',
         headers: [
           { key: 'Content-Type', value: 'application/xml; charset=utf-8' },
-          { key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=86400' },
+          { key: 'Cache-Control', value: 'public, max-age=300, s-maxage=300, stale-while-revalidate=60' },
         ],
       },
     ];

@@ -18,21 +18,32 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const article = await getArticleBySlug(params.locale, params.date, parseInt(params.sequence));
   if (!article) return { title: params.locale === 'ko' ? '원문에서 읽기' : 'Read the original', robots: { index: false } };
 
-  const title = params.locale === 'ko' ? article.titleKo : (article.titleEn || article.titleKo);
+  const isEn = params.locale === 'en';
+  const title = isEn ? (article.titleEn || article.titleKo) : article.titleKo;
+  const rawSummary = isEn ? (article.summaryEn || article.summaryKo) : article.summaryKo;
+  const description = rawSummary
+    ?.replace(/<[^>]+>/g, '')
+    .replace(/\s*\[\d+\]/g, '')
+    .trim()
+    .slice(0, 160);
+  const canonicalPath = `/${params.locale}/d/${params.date}/${params.sequence}`;
 
   return {
     title,
-    description: article.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 160),
+    description,
     alternates: {
-      canonical: `/${params.locale}/d/${params.date}/${params.sequence}`,
+      canonical: canonicalPath,
       languages: {
         ko: `/ko/d/${params.date}/${params.sequence}`,
         en: `/en/d/${params.date}/${params.sequence}`,
+        'x-default': `/ko/d/${params.date}/${params.sequence}`,
       },
     },
     openGraph: {
       title,
-      description: article.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 160),
+      description,
+      url: `${publicSite}${canonicalPath}`,
+      locale: isEn ? 'en_US' : 'ko_KR',
       type: 'article',
       publishedTime: article.publishedAt.toISOString(),
       modifiedTime: article.updatedAt.toISOString(),
@@ -43,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     twitter: {
       card: 'summary_large_image',
       title,
-      description: article.summaryKo?.replace(/<[^>]+>/g, '').slice(0, 160),
+      description,
       images: article.ogImageUrl ? [article.ogImageUrl] : [],
     },
     other: {
@@ -92,18 +103,28 @@ export default async function ArticlePage({ params }: PageProps) {
     ?.replace(/<[^>]+>/g, '')
     .replace(/\s*\[\d+\]/g, '')
     .slice(0, 200);
+  const siteName = locale === 'en' ? 'AI News Daily' : 'AI 뉴스 데일리';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
     headline: articleTitle,
     description: articleDesc,
+    ...(article.ogImageUrl ? { image: [article.ogImageUrl] } : {}),
     datePublished: article.publishedAt.toISOString(),
     dateModified: article.updatedAt.toISOString(),
-    mainEntityOfPage: `${publicSite}/${locale}/d/${date}/${sequence}`,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': `${publicSite}/${locale}/d/${date}/${sequence}`,
+    },
     inLanguage: locale,
+    author: {
+      '@type': 'Organization',
+      name: siteName,
+      url: publicSite,
+    },
     publisher: {
       '@type': 'Organization',
-      name: locale === 'en' ? 'AI News Daily' : 'AI 뉴스 데일리',
+      name: siteName,
       url: publicSite,
     },
   };

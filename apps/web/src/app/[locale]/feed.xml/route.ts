@@ -37,11 +37,12 @@ export async function GET(
       const link = `${baseUrl}/${locale}/d/${article.slug}`;
       const guid = `${article.slug.replace('/', '-')}-${article.titleKo.slice(0, 50)}`;
       const pubDate = article.publishedAt.toUTCString();
+      const itemTitle = locale === 'en' ? (article.titleEn || article.titleKo) : article.titleKo;
       const summary = locale === 'ko' ? article.summaryKo : (article.summaryEn || article.summaryKo);
 
       return `
     <item>
-      <title>${escapeXml(article.titleKo)}</title>
+      <title>${escapeXml(itemTitle)}</title>
       <link>${link}</link>
       <guid isPermaLink="false">${escapeXml(guid)}</guid>
       <pubDate>${pubDate}</pubDate>

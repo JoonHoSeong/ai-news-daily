@@ -3,13 +3,18 @@ import { publicArticle } from '@ai-news/shared/publication';
 import { publicSite } from '@ai-news/shared/public-site';
 import { prisma } from '@/lib/db';
 
-// Google News 사이트맵은 최근 48시간(2일) 이내 기사만收录 대상입니다.
+// Google News 사이트맵은 최근 48시간(2일) 이내 기사만 대상이며 최대 1,000개 URL 제한이 있습니다.
+// 정적 프리렌더(PRERENDER) 시 48시간이 지난 기사가 반환되는 문제를 막기 위해 동적 렌더링을 사용합니다.
 // 참조: https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap
-export const revalidate = 600;
+export const dynamic = 'force-dynamic';
 
-const PUBLICATION_NAME = 'AI 뉴스 데일리';
+const PUBLICATION_NAME = {
+  ko: 'AI 뉴스 데일리',
+  en: 'AI News Daily',
+} as const;
 const NEWS_WINDOW_HOURS = 48;
-const MAX_URLS = 1000;
+// ko + en 2개 로케일로 URL이 생성되므로 기사 500건 = 최대 1,000 URL (Google News 상한 준수)
+const MAX_ARTICLES = 500;
 
 function escapeXml(value: string): string {
   return value
@@ -34,7 +39,6 @@ export async function GET() {
     titleKo: string;
     titleEn: string | null;
     publishedAt: Date | null;
-    category: string;
   }[] = [];
 
   try {
@@ -45,8 +49,8 @@ export async function GET() {
         publishedAt: { gte: since },
       },
       orderBy: { publishedAt: 'desc' },
-      take: MAX_URLS,
-      select: { slug: true, titleKo: true, titleEn: true, publishedAt: true, category: true },
+      take: MAX_ARTICLES,
+      select: { slug: true, titleKo: true, titleEn: true, publishedAt: true },
     });
   } catch (err) {
     console.warn('[news-sitemap] Article query failed:', err instanceof Error ? err.message : err);
@@ -57,7 +61,6 @@ export async function GET() {
   for (const article of articles) {
     const publishedAt = article.publishedAt ?? new Date();
     const publicationDate = formatPublicationDate(publishedAt);
-    const keywords = escapeXml(article.category.replace(/_/g, ' ').toLowerCase());
 
     for (const locale of ['ko', 'en'] as const) {
       const title = locale === 'ko' ? article.titleKo : article.titleEn || article.titleKo;
@@ -67,13 +70,11 @@ export async function GET() {
     <loc>${escapeXml(`${publicSite}/${locale}/d/${article.slug}`)}</loc>
     <news:news>
       <news:publication>
-        <news:name>${escapeXml(PUBLICATION_NAME)}</news:name>
+        <news:name>${escapeXml(PUBLICATION_NAME[locale])}</news:name>
         <news:language>${locale}</news:language>
       </news:publication>
       <news:publication_date>${publicationDate}</news:publication_date>
       <news:title>${escapeXml(title)}</news:title>
-      <news:keywords>${keywords}</news:keywords>
-      <news:genres>PressRelease</news:genres>
     </news:news>
   </url>`);
     }
@@ -91,7 +92,7 @@ ${urls.join('\n')}
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
       'Content-Length': String(body.byteLength),
-      'Cache-Control': 'public, max-age=600, s-maxage=600',
+      'Cache-Control': 'public, max-age=300, s-maxage=300',
     },
   });
 }

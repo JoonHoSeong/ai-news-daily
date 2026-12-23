@@ -14,8 +14,8 @@ const footerLinks = {
   ko: {
     product: [
       { href: '/ko', label: '홈' },
-      { href: '/ko/breaking', label: '실시간 속보' },
-      { href: '/ko/insights', label: '기획·분석' },
+      { href: '/ko?tab=ai', label: 'AI 기자 작성' },
+      { href: '/ko/subscribe', label: '이메일 구독' },
       { href: '/ko/feed.xml', label: 'RSS 피드' },
     ],
     distribution: [
@@ -27,7 +27,6 @@ const footerLinks = {
     legal: [
       { href: '/ko/privacy', label: '개인정보 처리방침' },
       { href: '/ko/terms', label: '이용약관' },
-      { href: '/ko/advertise', label: '광고 문의' },
     ],
     social: [
       { href: 'https://twitter.com/ai_news_daily', label: 'X (Twitter)', icon: Twitter, external: true },
@@ -38,8 +37,8 @@ const footerLinks = {
   en: {
     product: [
       { href: '/en', label: 'Home' },
-      { href: '/en/breaking', label: 'Breaking News' },
-      { href: '/en/insights', label: 'Features' },
+      { href: '/en?tab=ai', label: 'AI Reporter' },
+      { href: '/en/subscribe', label: 'Subscribe' },
       { href: '/en/feed.xml', label: 'RSS Feed' },
     ],
     distribution: [
@@ -51,7 +50,6 @@ const footerLinks = {
     legal: [
       { href: '/en/privacy', label: 'Privacy Policy' },
       { href: '/en/terms', label: 'Terms of Service' },
-      { href: '/en/advertise', label: 'Advertise' },
     ],
     social: [
       { href: 'https://twitter.com/ai_news_daily', label: 'X (Twitter)', icon: Twitter, external: true },

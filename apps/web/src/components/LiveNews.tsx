@@ -1,6 +1,8 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { desks, topics } from '@ai-news/shared/news';
+import { publicSite } from '@ai-news/shared/public-site';
 import { getRecentArticles } from '@/lib/articles';
 import { livePage } from '@/lib/live';
 import { ArticleCard } from './ArticleCard';
@@ -19,6 +21,66 @@ export function selection({ params: { locale }, searchParams }: NewsProps) {
   const tab: 'press' | 'ai' = searchParams.tab === 'ai' ? 'ai' : 'press';
   const title = topic?.[locale] ?? desk?.[locale] ?? (locale === 'ko' ? '실시간 뉴스' : 'Live news');
   return { topic, desk, tab, title };
+}
+
+function buildCanonicalQuery(deskId?: string, topicId?: string, tab?: 'press' | 'ai'): string {
+  const sp = new URLSearchParams();
+  if (deskId) sp.set('desk', deskId);
+  if (topicId) sp.set('topic', topicId);
+  if (tab === 'ai') sp.set('tab', 'ai');
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+export function buildNewsMetadata(props: NewsProps, options?: { breaking?: boolean }): Metadata {
+  const locale = props.params.locale === 'en' ? 'en' : 'ko';
+  const isEn = locale === 'en';
+  const { topic, desk, tab, title } = selection(props);
+  const page = Number(props.searchParams.page || 1);
+  const siteName = isEn ? 'AI News Daily' : 'AI 뉴스 데일리';
+
+  const qs = buildCanonicalQuery(desk?.id, topic?.id, tab);
+  const koPath = `/ko${qs}`;
+  const enPath = `/en${qs}`;
+  const canonicalPath = isEn ? enPath : koPath;
+
+  const isDefaultHome = !desk && !topic && tab === 'press' && !options?.breaking;
+  const pageTitle = isDefaultHome
+    ? (isEn ? 'AI News Daily — Multi-Perspective News' : 'AI 뉴스 데일리 — 분야별 종합 뉴스')
+    : tab === 'ai' && !desk && !topic
+      ? (isEn ? `AI Reporter Briefings | ${siteName}` : `AI 기자 작성 기사 | ${siteName}`)
+      : `${title}${tab === 'ai' ? (isEn ? ' — AI Reporter' : ' — AI 기자') : ''} | ${siteName}`;
+
+  const description = tab === 'ai'
+    ? (isEn
+      ? 'Multi-perspective articles written by our AI reporter from open-access papers, repositories, and official government releases.'
+      : 'arXiv 논문·GitHub 오픈소스·공공 공개자료를 바탕으로 AI 기자가 작성한 다중 관점 브리핑을 제공합니다.')
+    : (isEn
+      ? `${title} — Daily news links and AI-authored multi-perspective briefings on politics, policy, economy, society, world, and tech.`
+      : `${title} — 국내외 정치·정책, 경제, 사회, 국제, 생활·문화, 스포츠, IT·과학 분야별 실시간 뉴스와 AI 기자 리포트를 전합니다.`);
+
+  return {
+    title: { absolute: pageTitle },
+    description,
+    alternates: {
+      canonical: canonicalPath,
+      languages: {
+        ko: koPath,
+        en: enPath,
+        'x-default': koPath,
+      },
+    },
+    openGraph: {
+      type: 'website',
+      url: `${publicSite}${canonicalPath}`,
+      title: pageTitle,
+      description,
+      locale: isEn ? 'en_US' : 'ko_KR',
+      siteName,
+    },
+    // 페이지네이션 2페이지 이상은 중복 색인 방지, 내부 링크 탐색(follow)은 허용
+    ...(Number.isInteger(page) && page > 1 ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 export async function LiveNews(props: NewsProps & { breaking?: boolean }) {
@@ -90,6 +152,48 @@ export async function LiveNews(props: NewsProps & { breaking?: boolean }) {
 
       {tab === 'press' ? (
         <>
+          {page === 1 && aiData.articles.length > 0 && (
+            <section aria-labelledby="ai-briefings-heading" className="border-b py-5">
+              <div className="mb-3 flex items-baseline justify-between gap-2">
+                <h2 id="ai-briefings-heading" className="text-base font-bold">
+                  {ko ? 'AI 기자 주요 리포트' : 'AI Reporter Briefings'}
+                </h2>
+                <Link
+                  prefetch={false}
+                  href={makeUrl('ai', 1)}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  {ko ? `전체 ${aiData.total.toLocaleString(locale)}건 보기 →` : `View all ${aiData.total.toLocaleString(locale)} →`}
+                </Link>
+              </div>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {aiData.articles.slice(0, 6).map(article => {
+                  const headline = ko ? article.titleKo : (article.titleEn || article.titleKo);
+                  const excerpt = (ko ? article.summaryKo : (article.summaryEn || article.summaryKo))
+                    ?.replace(/<[^>]+>/g, '')
+                    .replace(/\s*\[\d+\]/g, '')
+                    .trim();
+                  return (
+                    <li key={article.id} className="rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary/40">
+                      <Link prefetch={false} href={`/${locale}/d/${article.slug}`} className="group block space-y-1.5">
+                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug group-hover:text-primary group-hover:underline">
+                          {headline}
+                        </h3>
+                        {excerpt && (
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                            {excerpt}
+                          </p>
+                        )}
+                        <time dateTime={article.publishedAt.toISOString()} className="block text-[11px] tabular-nums text-muted-foreground">
+                          {time.format(article.publishedAt)}
+                        </time>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <p className="border-b py-3 text-xs text-muted-foreground">
             {ko ? '한국 시간 기준입니다. 제목을 누르면 Google 뉴스를 거쳐 언론사 원문이 새 창에서 열립니다.' : 'Times in Seoul. Headlines open the publisher’s site via Google News in a new tab.'}
           </p>

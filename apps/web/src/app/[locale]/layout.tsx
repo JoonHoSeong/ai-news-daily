@@ -28,17 +28,8 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
       template: `%s | ${siteName}`,
     },
     description,
-    alternates: {
-      canonical: `/${locale}`,
-      languages: {
-        ko: '/ko',
-        en: '/en',
-        'x-default': '/ko',
-      },
-    },
     openGraph: {
       type: 'website',
-      url: `${publicSite}/${locale}`,
       locale: isEn ? 'en_US' : 'ko_KR',
       siteName,
       description,

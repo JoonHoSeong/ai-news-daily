@@ -11,9 +11,9 @@ const DEFAULT_LOCALE = 'ko';
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. 루트(/)는 기본 로케일로 리다이렉트
+  // 1. 루트(/)는 기본 로케일로 영구 리다이렉트 (301: 검색엔진 시그널 통합)
   if (pathname === '/') {
-    return NextResponse.redirect(new URL(`/${DEFAULT_LOCALE}`, request.url));
+    return NextResponse.redirect(new URL(`/${DEFAULT_LOCALE}`, request.url), 301);
   }
 
   // 2. 경로의 첫 세그먼트에서 로케일 추출

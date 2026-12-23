@@ -388,7 +388,7 @@ export function ArticleDetail({ article: initialArticle, perspectives = [], same
           <h3 className="text-lg font-semibold">{t.subscribeEmail}</h3>
           <p className="text-sm text-muted-foreground">{t.subscribeDesc}</p>
         </div>
-        <form action={`/${locale}/api/subscribe`} method="POST" className="max-w-md mx-auto">
+        <form action="/api/subscribe" method="POST" className="max-w-md mx-auto">
           <input type="hidden" name="frequency" value="DAILY" />
           <input type="hidden" name="locale" value={locale} />
           <div className="flex gap-2">

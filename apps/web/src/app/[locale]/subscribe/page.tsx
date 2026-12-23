@@ -1,14 +1,33 @@
 // /subscribe — 이메일 구독 전용 페이지
 import { Metadata } from 'next';
+import { publicSite } from '@ai-news/shared/public-site';
 import { EmailSubscribe } from '@/components/EmailSubscribe';
 
 export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
-  const locale = params.locale as 'ko' | 'en';
+  const locale = params.locale === 'en' ? 'en' : 'ko';
+  const title = locale === 'ko' ? '구독' : 'Subscribe';
+  const description = locale === 'ko'
+    ? '매일 아침 AI 뉴스를 이메일로 받아보세요.'
+    : 'Get daily AI news in your inbox every morning.';
+
   return {
-    title: locale === 'ko' ? '구독 — AI 뉴스 데일리' : 'Subscribe — AI News Daily',
-    description: locale === 'ko'
-      ? '매일 아침 AI 뉴스를 이메일로 받아보세요.'
-      : 'Get daily AI news in your inbox every morning.',
+    title,
+    description,
+    alternates: {
+      canonical: `/${locale}/subscribe`,
+      languages: {
+        ko: '/ko/subscribe',
+        en: '/en/subscribe',
+        'x-default': '/ko/subscribe',
+      },
+    },
+    openGraph: {
+      type: 'website',
+      url: `${publicSite}/${locale}/subscribe`,
+      title,
+      description,
+      locale: locale === 'en' ? 'en_US' : 'ko_KR',
+    },
   };
 }
 

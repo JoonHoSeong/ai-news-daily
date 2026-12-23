@@ -16,9 +16,9 @@ interface HeaderProps {
 }
 
 const navLinks = [
-  { href: '/', label: { ko: '홈', en: 'Home' } },
+  { href: '', label: { ko: '홈', en: 'Home' } },
   { href: '/breaking', label: { ko: '실시간', en: 'Live' } },
-  { href: '/?tab=ai', label: { ko: 'AI 기자', en: 'AI Reporter' } },
+  { href: '?tab=ai', label: { ko: 'AI 기자', en: 'AI Reporter' } },
   { href: '/subscribe', label: { ko: '구독', en: 'Subscribe' } },
 ];
 
@@ -62,19 +62,22 @@ export function Header({ locale }: HeaderProps) {
 
             {/* Distribution Channels */}
             <div className="flex items-center gap-2 ml-4 border-l border-border pl-4">
-              {distributionLinks.map(item => (
-                <a
-                  key={item.label.ko}
-                  href={item.href}
-                  target={item.external ? '_blank' : undefined}
-                  rel={item.external ? 'noopener noreferrer' : undefined}
-                  className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label={item.label[locale]}
-                >
-                  <item.icon className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">{item.label[locale]}</span>
-                </a>
-              ))}
+              {distributionLinks.map(item => {
+                const resolvedHref = item.external ? item.href : `/${locale}${item.href}`;
+                return (
+                  <a
+                    key={item.label.ko}
+                    href={resolvedHref}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noopener noreferrer' : undefined}
+                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={item.label[locale]}
+                  >
+                    <item.icon className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">{item.label[locale]}</span>
+                  </a>
+                );
+              })}
             </div>
 
             {/* Theme Toggle */}
@@ -134,18 +137,21 @@ export function Header({ locale }: HeaderProps) {
           <div className="pt-4 border-t border-border/50">
             <p className="text-xs font-medium text-muted-foreground mb-2">{locale === 'ko' ? '구독 채널' : 'Subscribe'}</p>
             <div className="flex flex-wrap gap-2">
-              {distributionLinks.map(item => (
-                <a
-                  key={item.label.ko}
-                  href={item.href}
-                  target={item.external ? '_blank' : undefined}
-                  rel={item.external ? 'noopener noreferrer' : undefined}
-                  className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-                >
-                  <item.icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{item.label[locale]}</span>
-                </a>
-              ))}
+              {distributionLinks.map(item => {
+                const resolvedHref = item.external ? item.href : `/${locale}${item.href}`;
+                return (
+                  <a
+                    key={item.label.ko}
+                    href={resolvedHref}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noopener noreferrer' : undefined}
+                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                  >
+                    <item.icon className="h-4 w-4" aria-hidden="true" />
+                    <span>{item.label[locale]}</span>
+                  </a>
+                );
+              })}
             </div>
           </div>
         </div>

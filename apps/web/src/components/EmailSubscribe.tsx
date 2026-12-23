@@ -67,7 +67,7 @@ export function EmailSubscribe({ locale, variant = 'card' }: EmailSubscribeProps
     setErrorMessage('');
 
     try {
-      const response = await fetch(`/${locale}/api/subscribe`, {
+      const response = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),

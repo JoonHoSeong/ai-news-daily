@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
   const email = searchParams.get('email');
 
   if (!token || !email) {
-    return NextResponse.redirect(new URL('/subscribe?error=invalid_link', request.url));
+    return NextResponse.redirect(new URL('/ko/subscribe?error=invalid_link', request.url));
   }
 
   // In production:
@@ -73,5 +73,5 @@ export async function GET(request: NextRequest) {
   // 2. Update subscriber status to CONFIRMED
   // 3. Redirect to success page
 
-  return NextResponse.redirect(new URL('/subscribe?confirmed=true', request.url));
+  return NextResponse.redirect(new URL('/ko/subscribe?confirmed=true', request.url));
 }

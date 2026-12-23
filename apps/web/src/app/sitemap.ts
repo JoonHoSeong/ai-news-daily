@@ -4,7 +4,7 @@ import { publicArticle } from '@ai-news/shared/publication';
 import { publicSite } from '@ai-news/shared/public-site';
 import { prisma } from '@/lib/db';
 
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push(
       { url: `${publicSite}/${locale}`, lastModified: now, changeFrequency: 'hourly', priority: 1.0 },
       { url: `${publicSite}/${locale}?tab=ai`, lastModified: now, changeFrequency: 'hourly', priority: 0.9 },
-      { url: `${publicSite}/${locale}/breaking`, lastModified: now, changeFrequency: 'hourly', priority: 0.9 },
+      { url: `${publicSite}/${locale}/subscribe`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
     );
     for (const desk of desks) {
       entries.push({
